@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% set editando = produto is not none %}
+{% block titulo %}{{ "Editar produto" if editando else "Novo produto" }}{% endblock %}
+{% block cabecalho %}{{ "Editar produto" if editando else "Novo produto" }}{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">{{ "Atualize as informações do produto" if editando else "Preencha os dados para adicionar ao catálogo" }}</p>{% endblock %}
+
+{% block conteudo %}
+
+{% set dados = form if form else produto %}
+
+<form method="post" class="card-form">
+  <div class="card-form__header">
+    <h2>Dados do produto</h2>
+    <p>Campos marcados com * são obrigatórios.</p>
+  </div>
+
+  <div class="card-form__body">
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="codigo">Código *</label>
+        <input class="input input-num" style="text-align:left;" type="text" id="codigo" name="codigo" required
+               value="{{ dados.codigo if dados else '' }}" placeholder="Ex.: 7891000100103">
+        <span class="hint">Pode ser um código interno ou de barras (EAN).</span>
+      </div>
+      <div class="form-field">
+        <label for="nome">Nome *</label>
+        <input class="input" type="text" id="nome" name="nome" required
+               value="{{ dados.nome if dados else '' }}" placeholder="Ex.: Arroz Branco 5kg">
+      </div>
+
+      <div class="form-field span-2">
+        <label for="descricao">Descrição</label>
+        <textarea class="input" id="descricao" name="descricao" placeholder="Detalhes adicionais sobre o produto (opcional)">{{ dados.descricao if dados else '' }}</textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="categoria">Categoria</label>
+        <input class="input" type="text" id="categoria" name="categoria"
+               value="{{ dados.categoria if dados else '' }}" placeholder="Ex.: Mercearia, Bebidas, Limpeza">
+      </div>
+      <div class="form-field">
+        <label for="unidade">Unidade</label>
+        <select class="input" id="unidade" name="unidade">
+          {% set unidade_atual = dados.unidade if dados else 'UN' %}
+          {% for u in ["UN", "KG", "CX", "PCT", "L", "MT"] %}
+          <option value="{{ u }}" {{ "selected" if u == unidade_atual }}>{{ u }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="preco_custo">Preço de custo (R$)</label>
+        <input class="input input-num" type="text" id="preco_custo" name="preco_custo"
+               value="{{ '%.2f'|format(dados.preco_custo|float) if dados and dados.preco_custo else '0.00' }}">
+      </div>
+      <div class="form-field">
+        <label for="preco_venda">Preço de venda (R$) *</label>
+        <input class="input input-num" type="text" id="preco_venda" name="preco_venda" required
+               value="{{ '%.2f'|format(dados.preco_venda|float) if dados and dados.preco_venda else '0.00' }}">
+      </div>
+
+      <div class="form-field">
+        <label for="estoque">Estoque atual</label>
+        <input class="input input-num" type="number" min="0" id="estoque" name="estoque"
+               value="{{ dados.estoque if dados else 0 }}">
+      </div>
+      <div class="form-field">
+        <label for="estoque_minimo">Estoque mínimo</label>
+        <input class="input input-num" type="number" min="0" id="estoque_minimo" name="estoque_minimo"
+               value="{{ dados.estoque_minimo if dados else 0 }}">
+        <span class="hint">Abaixo deste valor, o produto entra no alerta de estoque baixo.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-form__footer">
+    <a href="{{ url_for('produtos.listar') }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-primary">{{ "Salvar alterações" if editando else "Cadastrar produto" }}</button>
+  </div>
+</form>
+
+{% endblock %}

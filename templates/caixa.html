@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block titulo %}Caixa{% endblock %}
+{% block cabecalho %}Controle de Caixa{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Abertura, movimentações e fechamento do caixa do dia</p>{% endblock %}
+
+{% block conteudo %}
+
+{% if not caixa %}
+
+<div class="panel" style="max-width:520px;">
+  <div class="panel__header">
+    <h2>Abrir caixa</h2>
+  </div>
+  <div class="panel__body is-padded">
+    <p class="text-muted" style="margin-bottom:16px;">
+      Informe o valor em dinheiro disponível na gaveta para iniciar o controle do caixa de hoje.
+    </p>
+    <form method="post" action="{{ url_for('caixa.abrir') }}">
+      <div class="form-field">
+        <label for="saldo_inicial">Saldo inicial (R$)</label>
+        <input class="input input-num" type="text" id="saldo_inicial" name="saldo_inicial" value="0,00" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block mt-16">Abrir caixa</button>
+    </form>
+  </div>
+</div>
+
+{% else %}
+
+<div class="panel-grid">
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Resumo do caixa</h2>
+      <span class="caixa-status-pill is-aberto"><span class="dot"></span>Aberto desde {{ caixa.data_abertura.strftime("%d/%m %H:%M") }}</span>
+    </div>
+    <div class="panel__body is-padded">
+      <div class="caixa-linha"><span>Saldo inicial</span><strong>{{ caixa.saldo_inicial | moeda }}</strong></div>
+      <div class="caixa-linha"><span>(+) Entradas manuais</span><strong>{{ caixa.total_entradas | moeda }}</strong></div>
+      <div class="caixa-linha"><span>(+) Vendas em dinheiro</span><strong>{{ caixa.total_vendas_dinheiro | moeda }}</strong></div>
+      <div class="caixa-linha"><span>(-) Saídas</span><strong>-{{ caixa.total_saidas | moeda }}</strong></div>
+      <div class="caixa-linha is-total"><span>Saldo atual em gaveta</span><strong>{{ caixa.saldo_atual | moeda }}</strong></div>
+
+      <form method="post" action="{{ url_for('caixa.fechar') }}"
+            onsubmit="return confirm('Confirma o fechamento do caixa? O saldo final será registrado como {{ caixa.saldo_atual | moeda }}.');">
+        <button type="submit" class="btn btn-danger btn-block mt-16">Fechar caixa</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Nova movimentação</h2>
+    </div>
+    <div class="panel__body is-padded">
+      <form method="post" action="{{ url_for('caixa.movimentacao') }}">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label>Tipo</label>
+            <div class="payment-methods">
+              <label class="payment-method" style="cursor:pointer;">
+                <input type="radio" name="tipo" value="entrada" checked style="margin-right:6px;">Entrada
+              </label>
+              <label class="payment-method" style="cursor:pointer;">
+                <input type="radio" name="tipo" value="saida" style="margin-right:6px;">Saída
+              </label>
+            </div>
+          </div>
+          <div class="form-field span-2">
+            <label for="descricao">Descrição</label>
+            <input class="input" type="text" id="descricao" name="descricao" placeholder="Ex.: Troco para gaveta, pagamento de fornecedor...">
+          </div>
+          <div class="form-field span-2">
+            <label for="valor">Valor (R$)</label>
+            <input class="input input-num" type="text" id="valor" name="valor" placeholder="0,00" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-block mt-16">Registrar movimentação</button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<div class="panel mt-16">
+  <div class="panel__header">
+    <h2>Movimentações deste caixa</h2>
+  </div>
+  <div class="panel__body">
+    {% if caixa.movimentacoes %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Horário</th>
+            <th>Tipo</th>
+            <th>Descrição</th>
+            <th class="col-right">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in caixa.movimentacoes | sort(attribute="data_hora", reverse=true) %}
+          <tr>
+            <td class="col-num">{{ m.data_hora.strftime("%H:%M:%S") }}</td>
+            <td>
+              {% if m.tipo == "entrada" %}<span class="badge badge-success">Entrada</span>
+              {% elif m.tipo == "saida" %}<span class="badge badge-danger">Saída</span>
+              {% else %}<span class="badge badge-blue">Venda</span>{% endif %}
+            </td>
+            <td>{{ m.descricao }}</td>
+            <td class="col-num col-right cell-primary">{{ m.valor | moeda }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty"><strong>Nenhuma movimentação registrada ainda.</strong></div>
+    {% endif %}
+  </div>
+</div>
+
+{% endif %}
+
+{% if ultimos_caixas %}
+<div class="panel mt-16">
+  <div class="panel__header">
+    <h2>Histórico de caixas fechados</h2>
+  </div>
+  <div class="panel__body">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Abertura</th>
+            <th>Fechamento</th>
+            <th class="col-right">Saldo inicial</th>
+            <th class="col-right">Saldo final</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in ultimos_caixas %}
+          <tr>
+            <td>{{ c.data_abertura.strftime("%d/%m/%Y %H:%M") }}</td>
+            <td>{{ c.data_fechamento.strftime("%d/%m/%Y %H:%M") }}</td>
+            <td class="col-num col-right">{{ c.saldo_inicial | moeda }}</td>
+            <td class="col-num col-right cell-primary">{{ c.saldo_final | moeda }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

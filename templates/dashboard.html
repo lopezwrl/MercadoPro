@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block titulo %}Dashboard{% endblock %}
+{% block cabecalho %}Dashboard{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Visão geral do comércio hoje</p>{% endblock %}
+
+{% block acoes_topbar %}
+<a href="{{ url_for('vendas.pdv') }}" class="btn btn-primary">
+  <svg class="icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+  Nova venda
+</a>
+{% endblock %}
+
+{% block conteudo %}
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Vendas hoje</span>
+      <div class="stat-card__icon">
+        <svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card__value">{{ qtd_vendas_hoje }}</div>
+    <span class="stat-card__hint">Ticket médio {{ ticket_medio | moeda }}</span>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Faturamento hoje</span>
+      <div class="stat-card__icon is-success">
+        <svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card__value">{{ faturamento_hoje | moeda }}</div>
+    <span class="stat-card__hint">Somente vendas concluídas</span>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Produtos ativos</span>
+      <div class="stat-card__icon is-navy">
+        <svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card__value">{{ total_produtos }}</div>
+    <a href="{{ url_for('produtos.listar') }}" class="stat-card__hint">Ver catálogo completo</a>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Estoque baixo</span>
+      <div class="stat-card__icon is-warning">
+        <svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card__value">{{ produtos_estoque_baixo | length }}</div>
+    <span class="stat-card__hint {{ 'is-warning' if produtos_estoque_baixo }}">
+      {{ "Precisa de atenção" if produtos_estoque_baixo else "Tudo sob controle" }}
+    </span>
+  </div>
+</div>
+
+<div class="panel-grid">
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Últimas vendas</h2>
+      <a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Ver todas</a>
+    </div>
+    <div class="panel__body">
+      {% if ultimas_vendas %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nº Venda</th>
+              <th>Horário</th>
+              <th>Itens</th>
+              <th>Pagamento</th>
+              <th class="col-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for venda in ultimas_vendas %}
+            <tr>
+              <td class="cell-primary col-num">{{ venda.numero }}</td>
+              <td>{{ venda.data_hora.strftime("%d/%m %H:%M") }}</td>
+              <td>{{ venda.quantidade_itens }}</td>
+              <td><span class="badge badge-blue">{{ venda.forma_pagamento | capitalize }}</span></td>
+              <td class="col-num col-right cell-primary">{{ venda.total | moeda }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="table-empty">
+        <strong>Nenhuma venda registrada ainda</strong>
+        <span>Assim que a primeira venda for feita, ela aparece aqui.</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Situação do caixa</h2>
+      <a href="{{ url_for('caixa.index') }}" class="btn btn-ghost btn-sm">Gerenciar</a>
+    </div>
+    <div class="caixa-status-card">
+      {% if caixa %}
+        <span class="caixa-status-pill is-aberto"><span class="dot"></span>Caixa aberto</span>
+        <div>
+          <div class="caixa-linha"><span>Saldo inicial</span><strong>{{ caixa.saldo_inicial | moeda }}</strong></div>
+          <div class="caixa-linha"><span>Entradas</span><strong>{{ caixa.total_entradas | moeda }}</strong></div>
+          <div class="caixa-linha"><span>Vendas em dinheiro</span><strong>{{ caixa.total_vendas_dinheiro | moeda }}</strong></div>
+          <div class="caixa-linha"><span>Saídas</span><strong>-{{ caixa.total_saidas | moeda }}</strong></div>
+          <div class="caixa-linha is-total"><span>Saldo atual</span><strong>{{ caixa.saldo_atual | moeda }}</strong></div>
+        </div>
+      {% else %}
+        <span class="caixa-status-pill is-fechado"><span class="dot"></span>Caixa fechado</span>
+        <p class="text-muted" style="font-size:13px;">Abra o caixa para começar a registrar vendas do dia.</p>
+        <a href="{{ url_for('caixa.index') }}" class="btn btn-primary btn-block">Abrir caixa</a>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+{% if produtos_estoque_baixo %}
+<div class="panel mt-16">
+  <div class="panel__header">
+    <h2>Produtos com estoque baixo</h2>
+    <span class="badge badge-warning">{{ produtos_estoque_baixo | length }} produto(s)</span>
+  </div>
+  <div class="panel__body">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Código</th>
+            <th class="col-center">Estoque atual</th>
+            <th class="col-center">Estoque mínimo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in produtos_estoque_baixo %}
+          <tr>
+            <td class="cell-primary">{{ p.nome }}</td>
+            <td class="col-num">{{ p.codigo }}</td>
+            <td class="col-center col-num">{{ p.estoque }} {{ p.unidade }}</td>
+            <td class="col-center col-num">{{ p.estoque_minimo }} {{ p.unidade }}</td>
+            <td class="col-right"><a href="{{ url_for('produtos.editar', produto_id=p.id) }}" class="btn btn-secondary btn-sm">Repor estoque</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,90 @@
+from datetime import datetime
+from decimal import Decimal
+
+from . import db
+
+
+class Venda(db.Model):
+    """Cabeçalho de uma venda realizada no PDV."""
+
+    __tablename__ = "vendas"
+
+    FORMAS_PAGAMENTO = ("dinheiro", "pix", "debito", "credito")
+    STATUS = ("concluida", "cancelada")
+
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.String(20), unique=True, nullable=False, index=True)
+
+    subtotal = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    desconto = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+
+    forma_pagamento = db.Column(db.String(20), nullable=False)
+    valor_recebido = db.Column(db.Numeric(10, 2), nullable=True)
+    troco = db.Column(db.Numeric(10, 2), nullable=True, default=Decimal("0.00"))
+
+    status = db.Column(db.String(20), nullable=False, default="concluida")
+
+    caixa_id = db.Column(db.Integer, db.ForeignKey("caixas.id"), nullable=True)
+
+    data_hora = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    itens = db.relationship(
+        "ItemVenda", back_populates="venda", cascade="all, delete-orphan"
+    )
+    caixa = db.relationship("Caixa", back_populates="vendas")
+
+    @property
+    def quantidade_itens(self):
+        return sum(item.quantidade for item in self.itens)
+
+    def to_dict(self, detalhado=False):
+        data = {
+            "id": self.id,
+            "numero": self.numero,
+            "subtotal": float(self.subtotal),
+            "desconto": float(self.desconto),
+            "total": float(self.total),
+            "forma_pagamento": self.forma_pagamento,
+            "valor_recebido": float(self.valor_recebido) if self.valor_recebido is not None else None,
+            "troco": float(self.troco) if self.troco is not None else None,
+            "status": self.status,
+            "data_hora": self.data_hora.strftime("%d/%m/%Y %H:%M:%S"),
+            "quantidade_itens": self.quantidade_itens,
+        }
+        if detalhado:
+            data["itens"] = [item.to_dict() for item in self.itens]
+        return data
+
+    def __repr__(self):
+        return f"<Venda {self.numero} - R$ {self.total}>"
+
+
+class ItemVenda(db.Model):
+    """Item (linha) de uma venda, referenciando o produto vendido."""
+
+    __tablename__ = "itens_venda"
+
+    id = db.Column(db.Integer, primary_key=True)
+    venda_id = db.Column(db.Integer, db.ForeignKey("vendas.id"), nullable=False)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produtos.id"), nullable=False)
+
+    # Guardamos nome e preço no momento da venda: se o produto for
+    # renomeado ou tiver o preço alterado depois, o histórico não muda.
+    nome_produto = db.Column(db.String(120), nullable=False)
+    quantidade = db.Column(db.Integer, nullable=False)
+    preco_unitario = db.Column(db.Numeric(10, 2), nullable=False)
+    subtotal = db.Column(db.Numeric(10, 2), nullable=False)
+
+    venda = db.relationship("Venda", back_populates="itens")
+    produto = db.relationship("Produto", back_populates="itens_venda")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "produto_id": self.produto_id,
+            "nome_produto": self.nome_produto,
+            "quantidade": self.quantidade,
+            "preco_unitario": float(self.preco_unitario),
+            "subtotal": float(self.subtotal),
+        }

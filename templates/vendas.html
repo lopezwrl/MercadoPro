@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block titulo %}Vendas{% endblock %}
+{% block cabecalho %}Histórico de vendas{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">{{ vendas | length }} venda(s) encontrada(s)</p>{% endblock %}
+
+{% block acoes_topbar %}
+<a href="{{ url_for('vendas.pdv') }}" class="btn btn-primary">Nova venda</a>
+{% endblock %}
+
+{% block conteudo %}
+
+<form method="get" class="filter-bar">
+  <div class="form-field">
+    <label for="data">Data</label>
+    <input class="input" type="date" id="data" name="data" value="{{ data_filtrada }}" max="{{ hoje }}">
+  </div>
+  <div class="form-field">
+    <label for="forma_pagamento">Forma de pagamento</label>
+    <select class="input" id="forma_pagamento" name="forma_pagamento">
+      <option value="">Todas</option>
+      <option value="dinheiro" {{ "selected" if forma_selecionada == "dinheiro" }}>Dinheiro</option>
+      <option value="pix" {{ "selected" if forma_selecionada == "pix" }}>Pix</option>
+      <option value="debito" {{ "selected" if forma_selecionada == "debito" }}>Cartão de débito</option>
+      <option value="credito" {{ "selected" if forma_selecionada == "credito" }}>Cartão de crédito</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+  {% if data_filtrada or forma_selecionada %}
+  <a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost">Limpar filtros</a>
+  {% endif %}
+</form>
+
+<div class="panel">
+  <div class="panel__body">
+    {% if vendas %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nº Venda</th>
+            <th>Data</th>
+            <th>Horário</th>
+            <th class="col-center">Itens</th>
+            <th>Pagamento</th>
+            <th class="col-right">Total</th>
+            <th class="col-center">Situação</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in vendas %}
+          <tr>
+            <td class="cell-primary col-num">{{ v.numero }}</td>
+            <td>{{ v.data_hora.strftime("%d/%m/%Y") }}</td>
+            <td class="col-num">{{ v.data_hora.strftime("%H:%M:%S") }}</td>
+            <td class="col-center col-num">{{ v.quantidade_itens }}</td>
+            <td><span class="badge badge-blue">{{ v.forma_pagamento | capitalize }}</span></td>
+            <td class="col-num col-right cell-primary">{{ v.total | moeda }}</td>
+            <td class="col-center">
+              {% if v.status == "concluida" %}
+                <span class="badge badge-success">Concluída</span>
+              {% else %}
+                <span class="badge badge-danger">Cancelada</span>
+              {% endif %}
+            </td>
+            <td class="col-right">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="verDetalhesVenda({{ v.id }})">Detalhes</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty">
+      <strong>Nenhuma venda encontrada</strong>
+      <span>Ajuste os filtros ou registre uma nova venda no PDV.</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-detalhes-venda">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Detalhes da venda</h3>
+      <button type="button" class="modal__close" data-modal-close>&times;</button>
+    </div>
+    <div class="modal__body">
+      <div id="detalhes-venda-conteudo" class="receipt">Carregando...</div>
+    </div>
+    <div class="modal__footer">
+      <button type="button" class="btn btn-secondary" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function verDetalhesVenda(vendaId) {
+    const modal = document.getElementById("modal-detalhes-venda");
+    const conteudo = document.getElementById("detalhes-venda-conteudo");
+    conteudo.innerHTML = "Carregando...";
+    modal.classList.add("is-open");
+
+    try {
+      const resposta = await fetch(`/vendas/${vendaId}/detalhes`);
+      const venda = await resposta.json();
+
+      const formatar = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      const nomesForma = { dinheiro: "Dinheiro", pix: "Pix", debito: "Cartão de débito", credito: "Cartão de crédito" };
+
+      const linhasItens = venda.itens.map((item) => `
+        <div class="receipt__row"><span>${item.quantidade}x ${item.nome_produto}</span><span>${formatar(item.subtotal)}</span></div>
+      `).join("");
+
+      const linhaTroco = venda.forma_pagamento === "dinheiro"
+        ? `<div class="receipt__row"><span>Valor recebido</span><span>${formatar(venda.valor_recebido)}</span></div>
+           <div class="receipt__row"><span>Troco</span><span>${formatar(venda.troco)}</span></div>`
+        : "";
+
+      conteudo.innerHTML = `
+        <div class="receipt__row"><strong>Venda ${venda.numero}</strong><span>${venda.data_hora}</span></div>
+        <div class="receipt__divider"></div>
+        ${linhasItens}
+        <div class="receipt__divider"></div>
+        <div class="receipt__row"><span>Subtotal</span><span>${formatar(venda.subtotal)}</span></div>
+        <div class="receipt__row"><span>Desconto</span><span>-${formatar(venda.desconto)}</span></div>
+        <div class="receipt__row receipt__total"><span>Total</span><span>${formatar(venda.total)}</span></div>
+        <div class="receipt__divider"></div>
+        <div class="receipt__row"><span>Pagamento</span><span>${nomesForma[venda.forma_pagamento] || venda.forma_pagamento}</span></div>
+        ${linhaTroco}
+      `;
+    } catch (erro) {
+      conteudo.innerHTML = "Não foi possível carregar os detalhes desta venda.";
+    }
+  }
+</script>
+{% endblock %}

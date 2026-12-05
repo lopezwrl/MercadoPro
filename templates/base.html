@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block titulo %}{{ nome_loja }}{% endblock %} — Painel de Gestão</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block estilos %}{% endblock %}
+</head>
+<body>
+
+<div class="app-shell">
+
+  <aside class="sidebar">
+    <div class="sidebar__brand">
+      <div class="sidebar__brand-mark">{{ nome_loja[:1] | upper }}</div>
+      <div class="sidebar__brand-text">
+        <strong>{{ nome_loja }}</strong>
+        <span>Painel de Gestão</span>
+      </div>
+    </div>
+
+    <nav class="sidebar__nav">
+      <a href="{{ url_for('dashboard.index') }}" class="sidebar__link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="{{ url_for('vendas.pdv') }}" class="sidebar__link {{ 'is-active' if request.endpoint == 'vendas.pdv' }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M7 4h-2l-1 2v2h2l3.6 7.59-1.35 2.44c-.16.28-.25.61-.25.97 0 1.1.9 2 2 2h12v-2h-11.58c-.13-.03-.22-.14-.22-.28l.03-.14.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1h-14.42l-.94-2zm-1 20c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm12 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
+        <span>Ponto de Venda</span>
+      </a>
+      <a href="{{ url_for('produtos.listar') }}" class="sidebar__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('produtos.') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-8H4V4h16v2z"/></svg>
+        <span>Produtos</span>
+      </a>
+      <a href="{{ url_for('vendas.listar') }}" class="sidebar__link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+        <span>Vendas</span>
+      </a>
+      <a href="{{ url_for('caixa.index') }}" class="sidebar__link {{ 'is-active' if request.endpoint == 'caixa.index' }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4V6h16v12zm-6-3c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z"/></svg>
+        <span>Caixa</span>
+      </a>
+    </nav>
+
+    <div class="sidebar__footer">
+      <span class="sidebar__version">Fase 1 · v1.0</span>
+    </div>
+  </aside>
+
+  <div class="app-main">
+
+    <header class="topbar">
+      <div class="topbar__title">
+        <h1>{% block cabecalho %}{% endblock %}</h1>
+        {% block subcabecalho %}{% endblock %}
+      </div>
+      <div class="topbar__meta">
+        {% block acoes_topbar %}{% endblock %}
+        <div class="topbar__clock" id="relogio" data-hora-servidor="{{ '' }}"></div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% if mensagens %}
+          <div class="flash-stack" id="flash-stack">
+            {% for categoria, msg in mensagens %}
+              <div class="alert alert--{{ categoria }}">
+                <span>{{ msg }}</span>
+                <button type="button" class="alert__fechar" aria-label="Fechar">&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

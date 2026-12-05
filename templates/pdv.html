@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block titulo %}Ponto de Venda{% endblock %}
+{% block cabecalho %}Ponto de Venda{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Caixa aberto desde {{ caixa.data_abertura.strftime("%d/%m %H:%M") }}</p>{% endblock %}
+
+{% block acoes_topbar %}
+<span class="kbd-hint"><kbd>F2</kbd> buscar</span>
+<span class="kbd-hint"><kbd>F4</kbd> finalizar</span>
+<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico de vendas</a>
+{% endblock %}
+
+{% block conteudo %}
+
+<div class="pdv-layout">
+
+  <div class="pdv-coluna-esquerda">
+    <div class="pdv-search">
+      <div class="form-field">
+        <label for="campo-busca-produto">Buscar produto por nome ou código</label>
+        <div class="pdv-search__input-row">
+          <input type="text" id="campo-busca-produto" class="input" placeholder="Digite para buscar... (F2)" autocomplete="off">
+        </div>
+      </div>
+      <div id="resultados-busca" class="pdv-search__results"></div>
+    </div>
+
+    <div class="cart-panel">
+      <div class="cart-panel__header">
+        <h2>Carrinho (<span id="contador-itens">0</span> itens)</h2>
+      </div>
+      <div id="lista-carrinho"></div>
+      <div id="carrinho-vazio" class="cart-empty">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M7 4h-2l-1 2v2h2l3.6 7.59-1.35 2.44c-.16.28-.25.61-.25.97 0 1.1.9 2 2 2h12v-2h-11.58c-.13-.03-.22-.14-.22-.28l.03-.14.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1h-14.42l-.94-2zm-1 20c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm12 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
+        <strong>Carrinho vazio</strong>
+        <span>Busque um produto acima para começar a venda.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary-panel">
+    <div class="summary-panel__section">
+      <div class="summary-row"><span>Subtotal</span><strong id="valor-subtotal">R$ 0,00</strong></div>
+      <div class="summary-row is-discount">
+        <span>Desconto (R$)</span>
+        <input type="text" id="campo-desconto" class="input input-num" value="0" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="summary-total">
+      <div class="summary-total__label">Total a pagar</div>
+      <div class="summary-total__value" id="valor-total-destaque">R$ 0,00</div>
+    </div>
+
+    <div class="summary-panel__section">
+      <label style="font-size:12.5px; font-weight:700; color:var(--text-700);">Forma de pagamento</label>
+      <div class="payment-methods">
+        <div class="payment-method is-active" data-forma="dinheiro">Dinheiro</div>
+        <div class="payment-method" data-forma="pix">Pix</div>
+        <div class="payment-method" data-forma="debito">Débito</div>
+        <div class="payment-method" data-forma="credito">Crédito</div>
+      </div>
+
+      <div id="bloco-dinheiro" class="mt-16">
+        <div class="form-field">
+          <label for="campo-valor-recebido">Valor recebido (R$)</label>
+          <input type="text" id="campo-valor-recebido" class="input input-num" placeholder="0,00" inputmode="decimal">
+        </div>
+      </div>
+
+      <div id="troco-box" class="troco-box">
+        <div class="troco-box__label" id="troco-label">Troco</div>
+        <div class="troco-box__value" id="troco-valor">R$ 0,00</div>
+      </div>
+    </div>
+
+    <div class="summary-panel__section">
+      <button type="button" id="btn-finalizar-venda" class="btn btn-success btn-lg btn-block" disabled>
+        Finalizar venda (F4)
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="modal-recibo">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Venda concluída</h3>
+    </div>
+    <div class="modal__body">
+      <div id="recibo-conteudo"></div>
+    </div>
+    <div class="modal__footer">
+      <button type="button" id="btn-nova-venda" class="btn btn-primary btn-block">Iniciar nova venda</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pdv.js') }}"></script>
+{% endblock %}
