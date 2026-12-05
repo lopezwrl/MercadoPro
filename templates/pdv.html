@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
-{% block titulo %}Balcão / PDV{% endblock %}
+{% block titulo %}PDV{% endblock %}
 {% block cabecalho %}Ponto de Venda{% endblock %}
 {% block subcabecalho %}<p class="subtitulo">Caixa aberto desde {{ caixa.data_abertura.strftime("%d/%m %H:%M") }}</p>{% endblock %}
 
@@ -23,8 +23,8 @@
   data-loja-msg="{{ config_loja.mensagem_cupom }}"
 >
 
-  <div class="pdv-coluna-esquerda">
-    <div class="pdv-search">
+  <div class="pdv-workspace-left">
+    <div class="pdv-search-bar">
       <div class="form-field">
         <label for="campo-busca-produto">Buscar produto por nome ou código de barras</label>
         <input type="text" id="campo-busca-produto" class="input" placeholder="Digite para buscar ou bipe o código... (F2)" autocomplete="off">
@@ -32,7 +32,7 @@
       <div id="resultados-busca" class="pdv-search__results" role="listbox" aria-label="Resultados da busca"></div>
     </div>
 
-    <div class="pdv-catalog" aria-label="Acesso rápido por categoria">
+    <div class="pdv-catalog-section" aria-label="Catálogo rápido por categoria">
       <div class="pdv-cat-tabs" id="pdv-cat-tabs">
         <button type="button" class="pdv-cat-tab is-active" data-categoria="">Todos</button>
         {% for cat in config_loja.categorias %}
@@ -42,16 +42,14 @@
       <div class="pdv-tiles" id="pdv-tiles"></div>
     </div>
 
-    <div class="cart-panel">
-      <div class="cart-panel__header">
-        <h2>Itens na venda (<span id="contador-itens">0</span>)</h2>
-      </div>
-      <div id="lista-carrinho"></div>
-      <div id="carrinho-vazio" class="cart-empty">
-        {{ svg_icon('cart', 'icon') }}
-        <strong>Nenhum item selecionado</strong>
-        <span>Busque acima ou clique em um produto do catálogo rápido.</span>
-      </div>
+    <div class="cart-panel__header">
+      <h2>Itens na venda (<span id="contador-itens">0</span>)</h2>
+    </div>
+    <div id="lista-carrinho"></div>
+    <div id="carrinho-vazio" class="cart-empty">
+      {{ svg_icon('cart', 'icon') }}
+      <strong>Nenhum item selecionado</strong>
+      <span>Busque acima ou clique em um produto do catálogo.</span>
     </div>
   </div>
 

@@ -214,7 +214,7 @@
   }
 
   document.addEventListener("click", (evento) => {
-    if (!evento.target.closest(".pdv-search")) esconderResultados();
+    if (!evento.target.closest(".pdv-search-bar")) esconderResultados();
   });
 
   // ------------------------------------------------------------------

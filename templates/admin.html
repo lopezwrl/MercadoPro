@@ -1,44 +1,71 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
 {% block titulo %}Administração{% endblock %}
-{% block cabecalho %}Administração da Loja{% endblock %}
-{% block subcabecalho %}<p class="subtitulo">Configuração de segmento, aparência, catálogo, regras e backup</p>{% endblock %}
+{% block cabecalho %}Configurações da Loja{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Personalize cores, identidade, catálogo, regras e backup do sistema</p>{% endblock %}
 
 {% block acoes_topbar %}
 <a href="{{ url_for('admin.backup_banco') }}" class="btn btn-ghost btn-sm">
   {{ svg_icon('download', 'icon') }}
-  Backup do banco
+  Backup (.db)
 </a>
 <a href="{{ url_for('dashboard.index') }}" class="btn btn-ghost btn-sm">Voltar ao painel</a>
 {% endblock %}
 
 {% block conteudo %}
 
-<section class="panel" aria-label="Perfil de segmento">
-  <div class="panel__header">
-    <h2>Segmento operacional</h2>
-    <span class="badge badge-brand">Ativo: {{ cfg.segmento_info.label }}</span>
-  </div>
-  <div class="panel__body is-padded">
-    <p class="text-muted" style="margin-bottom:14px;">Selecione um perfil para ajustar automaticamente categorias, unidades de medida, ícone e paleta de cores.</p>
-    <div class="segment-grid">
-      {% for chave, seg in segmentos.items() %}
-      <form method="POST" action="{{ url_for('admin.aplicar_segmento') }}" class="segment-card-form">
-        <input type="hidden" name="segmento" value="{{ chave }}">
-        <button type="submit" class="segment-card {{ 'is-active' if cfg.segmento == chave }}">
-          <span class="segment-card__icon">{{ svg_icon(seg.icone, 'icon') }}</span>
-          <strong class="segment-card__title">{{ seg.label }}</strong>
-          <span class="segment-card__desc">{{ seg.slogan }}</span>
-          <span class="segment-card__meta">{{ seg.categorias | length }} categorias · {{ seg.unidades | length }} unidades</span>
-        </button>
-      </form>
-      {% endfor %}
+<form method="POST" action="{{ url_for('admin.salvar') }}" class="admin-form-stack">
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Cor do site e aparência</h2>
+      <span class="badge badge-brand" id="badge-cor-atual">{{ cfg.cor_ativa }}</span>
+    </div>
+    <div class="panel__body is-padded">
+      <div class="color-studio">
+        <label class="color-picker-box" for="admin-cor-primaria">
+          <input type="color" id="admin-cor-primaria" name="cor_primaria" value="{{ cfg.cor_ativa }}" class="input-color">
+          <span class="color-picker-meta">
+            <strong>Escolher qualquer cor</strong>
+            <span id="hex-cor-atual">{{ cfg.cor_ativa }}</span>
+          </span>
+        </label>
+
+        <div class="swatch-row" role="group" aria-label="Cores sugeridas">
+          {% for cor in cores_sugeridas %}
+          <button
+            type="button"
+            class="swatch-btn {{ 'is-active' if cfg.cor_ativa | lower == cor.hex | lower }}"
+            data-cor="{{ cor.hex }}"
+          >
+            <span class="swatch-dot" style="background:{{ cor.hex }}"></span>
+            <span>{{ cor.nome }}</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-grid mt-16">
+        <div class="form-field">
+          <label for="admin-tema-escuro">Tema de fundo</label>
+          <select id="admin-tema-escuro" name="tema_escuro" class="input">
+            <option value="claro" {{ 'selected' if cfg.tema_escuro == 'claro' }}>Claro</option>
+            <option value="escuro" {{ 'selected' if cfg.tema_escuro == 'escuro' }}>Escuro</option>
+            <option value="auto" {{ 'selected' if cfg.tema_escuro == 'auto' }}>Automático (sistema)</option>
+          </select>
+        </div>
+        <div class="form-field" style="justify-content:flex-end;">
+          <label class="switch-card" for="admin-modo-acessivel">
+            <input type="checkbox" id="admin-modo-acessivel" name="modo_acessivel" {{ 'checked' if cfg.modo_acessivel }}>
+            <div>
+              <strong>Modo leitura ampla (Aa+)</strong>
+              <span>Aumenta letras e área de toque em todas as telas.</span>
+            </div>
+          </label>
+        </div>
+      </div>
     </div>
   </div>
-</section>
-
-<form method="POST" action="{{ url_for('admin.salvar') }}" class="admin-form-stack mt-16">
-  <input type="hidden" name="segmento" value="{{ cfg.segmento }}">
 
   <div class="panel">
     <div class="panel__header">
@@ -54,80 +81,18 @@
         <div class="form-field">
           <label for="admin-icone-logo">Símbolo da marca</label>
           <select id="admin-icone-logo" name="emoji_logo" class="input">
-            <option value="cart" {{ 'selected' if cfg.icone_chave == 'cart' }}>Carrinho de compras (Mercado)</option>
-            <option value="pet" {{ 'selected' if cfg.icone_chave == 'pet' }}>Pata (Petshop / Agro)</option>
-            <option value="obra" {{ 'selected' if cfg.icone_chave == 'obra' }}>Chave / Ferramenta (Construção)</option>
-            <option value="store" {{ 'selected' if cfg.icone_chave == 'store' }}>Fachada de loja (Comércio geral)</option>
+            <option value="store" {{ 'selected' if cfg.icone_chave == 'store' }}>Loja / Comércio geral</option>
+            <option value="bag" {{ 'selected' if cfg.icone_chave == 'bag' }}>Sacola de compras</option>
+            <option value="cart" {{ 'selected' if cfg.icone_chave == 'cart' }}>Carrinho</option>
+            <option value="tag" {{ 'selected' if cfg.icone_chave == 'tag' }}>Etiqueta de preço</option>
           </select>
         </div>
 
         <div class="form-field span-2">
-          <label for="admin-slogan">Descrição curta</label>
+          <label for="admin-slogan">Subtítulo / descrição</label>
           <input type="text" id="admin-slogan" name="slogan" class="input" value="{{ cfg.slogan }}">
         </div>
       </div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Cores, tema e legibilidade</h2>
-    </div>
-    <div class="panel__body is-padded">
-      <div class="form-field">
-        <span class="field-label">Paleta de cores</span>
-        <div class="palette-grid">
-          {% for chave, pal in paletas.items() %}
-          <label class="palette-option {{ 'is-active' if cfg.tema_paleta == chave }}">
-            <input type="radio" name="tema_paleta" value="{{ chave }}" {{ 'checked' if cfg.tema_paleta == chave }}>
-            <span class="palette-swatches" aria-hidden="true">
-              <span style="background:{{ pal.primaria }}"></span>
-              <span style="background:{{ pal.secundaria }}"></span>
-              <span style="background:#18181B"></span>
-            </span>
-            <span class="palette-name">{{ pal.nome }}</span>
-          </label>
-          {% endfor %}
-
-          <label class="palette-option {{ 'is-active' if cfg.tema_paleta == 'custom' }}">
-            <input type="radio" name="tema_paleta" value="custom" {{ 'checked' if cfg.tema_paleta == 'custom' }}>
-            <span class="palette-swatches" aria-hidden="true">
-              <span style="background:{{ cfg.cor_primaria }}"></span>
-              <span style="background:#0F766E"></span>
-              <span style="background:#18181B"></span>
-            </span>
-            <span class="palette-name">Cor personalizada</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="form-grid mt-16">
-        <div class="form-field">
-          <label for="admin-cor-primaria">Cor principal personalizada</label>
-          <div class="color-picker-row">
-            <input type="color" id="admin-cor-primaria" name="cor_primaria" value="{{ cfg.cor_primaria }}" class="input-color">
-            <span class="col-num text-muted">{{ cfg.cor_primaria }}</span>
-          </div>
-          <span class="field-hint">Selecione "Cor personalizada" acima para aplicar este tom.</span>
-        </div>
-
-        <div class="form-field">
-          <label for="admin-tema-escuro">Tema de exibição</label>
-          <select id="admin-tema-escuro" name="tema_escuro" class="input">
-            <option value="claro" {{ 'selected' if cfg.tema_escuro == 'claro' }}>Claro</option>
-            <option value="escuro" {{ 'selected' if cfg.tema_escuro == 'escuro' }}>Escuro</option>
-            <option value="auto" {{ 'selected' if cfg.tema_escuro == 'auto' }}>Automático (sistema)</option>
-          </select>
-        </div>
-      </div>
-
-      <label class="switch-card mt-16" for="admin-modo-acessivel">
-        <input type="checkbox" id="admin-modo-acessivel" name="modo_acessivel" {{ 'checked' if cfg.modo_acessivel }}>
-        <div>
-          <strong>Modo leitura ampla (letras e botões maiores)</strong>
-          <span>Aumenta o tamanho da tipografia e área de toque em todas as telas do sistema.</span>
-        </div>
-      </label>
     </div>
   </div>
 
@@ -140,12 +105,13 @@
         <div class="form-field span-2">
           <label for="admin-categorias">Categorias de produtos (separadas por vírgula)</label>
           <input type="text" id="admin-categorias" name="categorias" class="input" value="{{ cfg.categorias | join(', ') }}">
+          <span class="field-hint">Adapte livremente ao que a loja vende (ex.: Geral, Alimentos, Roupas, Peças, Serviços...).</span>
         </div>
 
         <div class="form-field">
           <label for="admin-unidades">Unidades de medida (separadas por vírgula)</label>
           <input type="text" id="admin-unidades" name="unidades" class="input" value="{{ cfg.unidades | join(', ') }}">
-          <span class="field-hint">Ex.: UN, KG, M, M2, SC, L, PCT</span>
+          <span class="field-hint">Ex.: UN, KG, M, L, PCT, CX, PAR</span>
         </div>
 
         <div class="form-field">
@@ -155,7 +121,7 @@
       </div>
 
       <div class="form-field mt-16">
-        <span class="field-label">Formas de pagamento habilitadas no PDV</span>
+        <span class="field-label">Formas de pagamento aceitas no PDV</span>
         <div class="check-pills">
           {% for f in cfg.formas_pagamento %}
           <label class="check-pill">
@@ -179,7 +145,7 @@
 
   <div class="panel">
     <div class="panel__header">
-      <h2>Dados do cupom</h2>
+      <h2>Dados do cupom / recibo</h2>
     </div>
     <div class="panel__body is-padded">
       <div class="form-grid">
@@ -214,17 +180,72 @@
     <span class="text-muted">{{ total_produtos }} produto(s) no catálogo</span>
   </div>
   <div class="panel__body is-padded admin-demo-row">
-    <p class="text-muted">Adicione itens de demonstração do perfil <strong>{{ cfg.segmento_info.label }}</strong> sem sobrescrever o catálogo existente, ou baixe uma cópia completa do banco de dados.</p>
+    <p class="text-muted">Adicione alguns itens variados de demonstração para testar o PDV ou baixe uma cópia completa do banco de dados.</p>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
       <a href="{{ url_for('admin.backup_banco') }}" class="btn btn-ghost">
         {{ svg_icon('download', 'icon') }}
         Baixar backup (.db)
       </a>
       <form method="POST" action="{{ url_for('admin.popular_exemplos') }}">
-        <button type="submit" class="btn btn-ghost">Inserir exemplos de {{ cfg.segmento_info.label }}</button>
+        <button type="submit" class="btn btn-ghost">Inserir produtos de exemplo</button>
       </form>
     </div>
   </div>
 </section>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const picker = document.getElementById("admin-cor-primaria");
+    const hexLabel = document.getElementById("hex-cor-atual");
+    const badgeCor = document.getElementById("badge-cor-atual");
+    const swatches = document.querySelectorAll(".swatch-btn");
+    const root = document.documentElement;
+
+    function contrastePara(hex) {
+      const c = hex.replace("#", "");
+      if (c.length !== 6) return "#FFFFFF";
+      const r = parseInt(c.slice(0, 2), 16);
+      const g = parseInt(c.slice(2, 4), 16);
+      const b = parseInt(c.slice(4, 6), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 >= 155 ? "#09090B" : "#FFFFFF";
+    }
+
+    function aplicarPreviewCor(hex) {
+      root.style.setProperty("--brand", hex);
+      root.style.setProperty("--brand-contrast", contrastePara(hex));
+      if (hexLabel) hexLabel.textContent = hex.toUpperCase();
+      if (badgeCor) badgeCor.textContent = hex.toUpperCase();
+      swatches.forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.cor.toLowerCase() === hex.toLowerCase());
+      });
+    }
+
+    async function persistirCor(hex) {
+      try {
+        await fetch("/admin/alternar-preferencia", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cor_primaria: hex }),
+        });
+      } catch (_) {}
+    }
+
+    if (picker) {
+      picker.addEventListener("input", (e) => aplicarPreviewCor(e.target.value));
+      picker.addEventListener("change", (e) => persistirCor(e.target.value));
+    }
+
+    swatches.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cor = btn.dataset.cor;
+        if (picker) picker.value = cor;
+        aplicarPreviewCor(cor);
+        persistirCor(cor);
+      });
+    });
+  })();
+</script>
 {% endblock %}

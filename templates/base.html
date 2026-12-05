@@ -4,7 +4,7 @@
   lang="pt-BR"
   data-tema="{{ config_loja.tema_escuro }}"
   data-acessivel="{{ 'true' if config_loja.modo_acessivel else 'false' }}"
-  style="--brand: {{ config_loja.paleta_ativa.primaria }}; --brand-hover: {{ config_loja.paleta_ativa.primaria_hover }}; --brand-soft: {{ config_loja.paleta_ativa.primaria_soft }}; --brand-secondary: {{ config_loja.paleta_ativa.secundaria }};"
+  style="--brand: {{ config_loja.cor_ativa }}; --brand-contrast: {{ config_loja.cor_contraste }};"
 >
 <head>
 <meta charset="UTF-8">
@@ -20,50 +20,51 @@
 </head>
 <body>
 
-<div class="workspace">
+<div class="app-layout">
 
-  <header class="navbar">
-    <div class="navbar__inner">
-      <a href="{{ url_for('dashboard.index') }}" class="brand">
-        <span class="brand__mark">{{ svg_icon(config_loja.icone_chave, 'icon') }}</span>
-        <span class="brand__text">
-          <strong>{{ nome_loja }}</strong>
-          <small>{{ config_loja.segmento_info.label }}</small>
-        </span>
+  <aside class="rail" aria-label="Menu principal">
+    <a href="{{ url_for('dashboard.index') }}" class="rail__brand">
+      <span class="rail__mark">{{ svg_icon(config_loja.icone_chave, 'icon') }}</span>
+      <span class="rail__brand-text">
+        <strong>{{ nome_loja }}</strong>
+        <small>{{ config_loja.slogan }}</small>
+      </span>
+    </a>
+
+    <nav class="rail__nav">
+      <a href="{{ url_for('dashboard.index') }}" class="rail__link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
+        {{ svg_icon('dashboard', 'icon') }}
+        <span>Painel</span>
+      </a>
+      <a href="{{ url_for('vendas.pdv') }}" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.pdv' }}">
+        {{ svg_icon('cart', 'icon') }}
+        <span>PDV / Vender</span>
+      </a>
+      <a href="{{ url_for('produtos.listar') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('produtos.') }}">
+        {{ svg_icon('box', 'icon') }}
+        <span>Produtos</span>
+      </a>
+      <a href="{{ url_for('vendas.listar') }}" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
+        {{ svg_icon('receipt', 'icon') }}
+        <span>Vendas</span>
+      </a>
+      <a href="{{ url_for('caixa.index') }}" class="rail__link {{ 'is-active' if request.endpoint == 'caixa.index' }}">
+        {{ svg_icon('drawer', 'icon') }}
+        <span>Caixa</span>
+      </a>
+      <a href="{{ url_for('admin.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
+        {{ svg_icon('settings', 'icon') }}
+        <span>Admin</span>
+      </a>
+    </nav>
+
+    <div class="rail__footer">
+      <a href="{{ url_for('caixa.index') }}" class="register-pill {{ 'is-open' if caixa_global else 'is-closed' }}">
+        <span class="register-pill__dot"></span>
+        <span>{{ "Caixa aberto" if caixa_global else "Caixa fechado" }}</span>
       </a>
 
-      <nav class="navbar__nav" aria-label="Navegação principal">
-        <a href="{{ url_for('dashboard.index') }}" class="nav-link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
-          {{ svg_icon('dashboard', 'icon') }}
-          <span>Painel</span>
-        </a>
-        <a href="{{ url_for('vendas.pdv') }}" class="nav-link {{ 'is-active' if request.endpoint == 'vendas.pdv' }}">
-          {{ svg_icon('cart', 'icon') }}
-          <span>Balcão / PDV</span>
-        </a>
-        <a href="{{ url_for('produtos.listar') }}" class="nav-link {{ 'is-active' if request.endpoint and request.endpoint.startswith('produtos.') }}">
-          {{ svg_icon('box', 'icon') }}
-          <span>Produtos</span>
-        </a>
-        <a href="{{ url_for('vendas.listar') }}" class="nav-link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
-          {{ svg_icon('receipt', 'icon') }}
-          <span>Vendas</span>
-        </a>
-        <a href="{{ url_for('caixa.index') }}" class="nav-link {{ 'is-active' if request.endpoint == 'caixa.index' }}">
-          {{ svg_icon('drawer', 'icon') }}
-          <span>Caixa</span>
-        </a>
-        <a href="{{ url_for('admin.index') }}" class="nav-link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
-          {{ svg_icon('settings', 'icon') }}
-          <span>Admin</span>
-        </a>
-      </nav>
-
-      <div class="navbar__tools">
-        <a href="{{ url_for('caixa.index') }}" class="register-pill {{ 'is-open' if caixa_global else 'is-closed' }}" title="Estado atual do caixa">
-          <span class="register-pill__dot"></span>
-          <span>{{ "Caixa aberto" if caixa_global else "Caixa fechado" }}</span>
-        </a>
+      <div class="rail__tools">
         <button
           type="button"
           id="btn-modo-acessivel"
@@ -81,23 +82,21 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></svg>
         </button>
       </div>
+      <div class="clock-chip" id="relogio"></div>
     </div>
-  </header>
+  </aside>
 
-  <section class="page-head">
-    <div class="page-head__inner">
-      <div class="page-head__titles">
+  <main class="main-canvas">
+    <header class="canvas-header">
+      <div class="canvas-header__titles">
         <h1>{% block cabecalho %}{% endblock %}</h1>
         {% block subcabecalho %}{% endblock %}
       </div>
-      <div class="page-head__actions">
+      <div class="canvas-header__actions">
         {% block acoes_topbar %}{% endblock %}
-        <span class="clock-chip" id="relogio"></span>
       </div>
-    </div>
-  </section>
+    </header>
 
-  <main class="page-body">
     {% with mensagens = get_flashed_messages(with_categories=true) %}
       {% if mensagens %}
         <div class="flash-stack" id="flash-stack">

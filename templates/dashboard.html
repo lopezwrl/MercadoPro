@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
 {% block titulo %}Painel{% endblock %}
-{% block cabecalho %}Resumo da operação{% endblock %}
-{% block subcabecalho %}<p class="subtitulo">{{ config_loja.segmento_info.label }} · Movimento do dia</p>{% endblock %}
+{% block cabecalho %}Painel da Loja{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">{{ config_loja.slogan }}</p>{% endblock %}
 
 {% block acoes_topbar %}
 <a href="{{ url_for('produtos.novo') }}" class="btn btn-ghost">
@@ -17,45 +17,33 @@
 
 {% block conteudo %}
 
-<div class="stat-grid">
-  <div class="stat-card">
-    <div class="stat-card__top">
-      <span class="stat-card__label">Faturamento hoje</span>
-      {{ svg_icon('cash', 'icon') }}
-    </div>
-    <div class="stat-card__value">{{ faturamento_hoje | moeda }}</div>
-    <span class="stat-card__hint">Lucro bruto est.: {{ lucro_estimado_hoje | moeda }}</span>
+<section class="metrics-strip" aria-label="Indicadores do dia">
+  <div class="metric-cell">
+    <span class="metric-cell__label">Faturamento hoje {{ svg_icon('cash', 'icon') }}</span>
+    <span class="metric-cell__value">{{ faturamento_hoje | moeda }}</span>
+    <span class="metric-cell__sub">Lucro bruto est.: {{ lucro_estimado_hoje | moeda }}</span>
   </div>
 
-  <div class="stat-card">
-    <div class="stat-card__top">
-      <span class="stat-card__label">Vendas concluídas</span>
-      {{ svg_icon('receipt', 'icon') }}
-    </div>
-    <div class="stat-card__value">{{ qtd_vendas_hoje }}</div>
-    <span class="stat-card__hint">Ticket médio {{ ticket_medio | moeda }}</span>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Vendas concluídas {{ svg_icon('receipt', 'icon') }}</span>
+    <span class="metric-cell__value">{{ qtd_vendas_hoje }}</span>
+    <span class="metric-cell__sub">Ticket médio {{ ticket_medio | moeda }}</span>
   </div>
 
-  <div class="stat-card">
-    <div class="stat-card__top">
-      <span class="stat-card__label">Estoque ativo</span>
-      {{ svg_icon('box', 'icon') }}
-    </div>
-    <div class="stat-card__value">{{ total_produtos }}</div>
-    <span class="stat-card__hint">Capital em estoque: {{ valor_estoque | moeda }}</span>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Produtos ativos {{ svg_icon('box', 'icon') }}</span>
+    <span class="metric-cell__value">{{ total_produtos }}</span>
+    <span class="metric-cell__sub">Capital em estoque: {{ valor_estoque | moeda }}</span>
   </div>
 
-  <div class="stat-card">
-    <div class="stat-card__top">
-      <span class="stat-card__label">Reposição necessária</span>
-      {{ svg_icon('alert', 'icon') }}
-    </div>
-    <div class="stat-card__value">{{ produtos_estoque_baixo | length }}</div>
-    <a href="{{ url_for('produtos.listar') }}" class="stat-card__hint {{ 'is-warning' if produtos_estoque_baixo }}">
-      {{ "Ver itens abaixo do mínimo" if produtos_estoque_baixo else "Níveis de estoque normais" }}
+  <div class="metric-cell">
+    <span class="metric-cell__label">Reposição {{ svg_icon('alert', 'icon') }}</span>
+    <span class="metric-cell__value">{{ produtos_estoque_baixo | length }}</span>
+    <a href="{{ url_for('produtos.listar') }}" class="metric-cell__sub {{ 'is-warning' if produtos_estoque_baixo }}">
+      {{ "Ver itens abaixo do mínimo" if produtos_estoque_baixo else "Estoque em dia" }}
     </a>
   </div>
-</div>
+</section>
 
 <div class="panel-grid">
 
@@ -104,7 +92,7 @@
     <div class="panel">
       <div class="panel__header">
         <h2>Itens com estoque baixo</h2>
-        <a href="{{ url_for('produtos.listar') }}" class="btn btn-ghost btn-sm">Gerenciar estoque</a>
+        <a href="{{ url_for('produtos.listar') }}" class="btn btn-ghost btn-sm">Repor estoque</a>
       </div>
       <div class="panel__body">
         <div class="table-wrap">
