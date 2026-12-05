@@ -14,3 +14,4 @@ db = SQLAlchemy()
 from .produto import Produto  # noqa: E402,F401
 from .venda import Venda, ItemVenda  # noqa: E402,F401
 from .caixa import Caixa, MovimentacaoCaixa  # noqa: E402,F401
+from .configuracao import ConfiguracaoLoja  # noqa: E402,F401

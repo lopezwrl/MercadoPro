@@ -32,6 +32,19 @@ def index():
 
     ultimas_vendas = Venda.query.order_by(Venda.data_hora.desc()).limit(8).all()
 
+    totais_pagamento = {}
+    for v in vendas_hoje:
+        totais_pagamento[v.forma_pagamento] = (
+            totais_pagamento.get(v.forma_pagamento, para_decimal(0)) + v.total
+        )
+
+    pagamentos_hoje = []
+    for forma, total_forma in sorted(totais_pagamento.items(), key=lambda x: x[1], reverse=True):
+        pct = float((total_forma / faturamento_hoje) * 100) if faturamento_hoje > 0 else 0.0
+        pagamentos_hoje.append(
+            {"forma": forma, "total": para_decimal(total_forma), "percentual": round(pct, 1)}
+        )
+
     return render_template(
         "dashboard.html",
         nome_loja=current_app.config.get("NOME_LOJA"),
@@ -42,4 +55,5 @@ def index():
         produtos_estoque_baixo=produtos_estoque_baixo,
         caixa=caixa,
         ultimas_vendas=ultimas_vendas,
+        pagamentos_hoje=pagamentos_hoje,
     )

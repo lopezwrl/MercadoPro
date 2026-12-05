@@ -3,6 +3,7 @@ from datetime import datetime, date
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 
 from models import db
+from models.configuracao import ConfiguracaoLoja
 from models.produto import Produto
 from models.venda import Venda, ItemVenda
 from models.caixa import MovimentacaoCaixa
@@ -45,6 +46,8 @@ def finalizar_venda():
     itens_para_gravar = []
     subtotal = para_decimal(0)
 
+    cfg = ConfiguracaoLoja.obter_ou_criar()
+
     for item in itens_recebidos:
         produto_id = item.get("produto_id")
         try:
@@ -60,7 +63,7 @@ def finalizar_venda():
             return jsonify({"erro": "Produto não encontrado."}), 400
         if not produto.ativo:
             return jsonify({"erro": f"O produto '{produto.nome}' está inativo e não pode ser vendido."}), 400
-        if quantidade > produto.estoque:
+        if not cfg.permitir_venda_sem_estoque and quantidade > produto.estoque:
             return jsonify({
                 "erro": f"Estoque insuficiente para '{produto.nome}'. Disponível: {produto.estoque}."
             }), 400
@@ -113,7 +116,7 @@ def finalizar_venda():
 
     for item in itens_para_gravar:
         produto = item["produto"]
-        produto.estoque -= item["quantidade"]
+        produto.estoque = max(0, produto.estoque - item["quantidade"])
         db.session.add(ItemVenda(
             venda=venda,
             produto_id=produto.id,

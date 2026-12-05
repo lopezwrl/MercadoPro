@@ -35,18 +35,28 @@ def create_app(env=None):
 
     @app.context_processor
     def injetar_globais():
-        return {"nome_loja": app.config.get("NOME_LOJA")}
+        from models.configuracao import ConfiguracaoLoja
+
+        cfg = ConfiguracaoLoja.obter_ou_criar(
+            nome_padrao=app.config.get("NOME_LOJA", "MercadoPro")
+        )
+        return {
+            "nome_loja": cfg.nome_loja,
+            "config_loja": cfg,
+        }
 
     # Registro dos blueprints (mantém as rotas organizadas por módulo/tela).
     from routes.dashboard import dashboard_bp
     from routes.produtos import produtos_bp
     from routes.vendas import vendas_bp
     from routes.caixa import caixa_bp
+    from routes.admin import admin_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(produtos_bp)
     app.register_blueprint(vendas_bp)
     app.register_blueprint(caixa_bp)
+    app.register_blueprint(admin_bp)
 
     with app.app_context():
         db.create_all()

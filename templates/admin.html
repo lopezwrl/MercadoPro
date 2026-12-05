@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block titulo %}Admin & Loja{% endblock %}
+{% block cabecalho %}Admin & Configurações da Loja{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Personalize segmento, cores, regras e cupom sem mexer no código</p>{% endblock %}
+
+{% block acoes_topbar %}
+<a href="{{ url_for('dashboard.index') }}" class="btn btn-ghost btn-sm">Voltar ao painel</a>
+{% endblock %}
+
+{% block conteudo %}
+
+<section class="admin-hero" aria-label="Escolha rápida de segmento">
+  <div class="admin-hero__header">
+    <div>
+      <h2>1. Escolha o tipo do seu comércio (1 clique)</h2>
+      <p class="text-muted">Ao aplicar um perfil, cores, ícone, categorias e unidades são ajustados automaticamente.</p>
+    </div>
+    <span class="badge badge-brand">Ativo: {{ cfg.segmento_info.icone }} {{ cfg.segmento_info.label }}</span>
+  </div>
+
+  <div class="segment-grid">
+    {% for chave, seg in segmentos.items() %}
+    <form method="POST" action="{{ url_for('admin.aplicar_segmento') }}" class="segment-card-form">
+      <input type="hidden" name="segmento" value="{{ chave }}">
+      <button type="submit" class="segment-card {{ 'is-active' if cfg.segmento == chave }}">
+        <span class="segment-card__icon" aria-hidden="true">{{ seg.icone }}</span>
+        <strong class="segment-card__title">{{ seg.label }}</strong>
+        <span class="segment-card__desc">{{ seg.slogan }}</span>
+        <span class="segment-card__meta">{{ seg.categorias | length }} categorias · {{ seg.unidades | length }} unidades</span>
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+
+<form method="POST" action="{{ url_for('admin.salvar') }}" class="admin-form-stack">
+  <input type="hidden" name="segmento" value="{{ cfg.segmento }}">
+
+  <div class="panel admin-panel">
+    <div class="panel__header">
+      <h2>2. Identidade da Loja</h2>
+    </div>
+    <div class="panel__body panel__body--padded">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="admin-nome-loja">Nome da loja</label>
+          <input type="text" id="admin-nome-loja" name="nome_loja" class="input" value="{{ cfg.nome_loja }}" required>
+        </div>
+
+        <div class="form-field">
+          <label for="admin-emoji-logo">Ícone ou Emoji da marca</label>
+          <input type="text" id="admin-emoji-logo" name="emoji_logo" class="input" value="{{ cfg.emoji_logo }}" maxlength="8">
+          <span class="field-hint">Ex.: 🛒, 🐾, 🧱, 💊, ☕, 🏪</span>
+        </div>
+
+        <div class="form-field span-2">
+          <label for="admin-slogan">Slogan / Subtítulo</label>
+          <input type="text" id="admin-slogan" name="slogan" class="input" value="{{ cfg.slogan }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel admin-panel">
+    <div class="panel__header">
+      <h2>3. Cores, Tema & Acessibilidade (Todas as Idades)</h2>
+    </div>
+    <div class="panel__body panel__body--padded">
+      <div class="form-field">
+        <span class="field-label">Paleta de cores</span>
+        <div class="palette-grid">
+          {% for chave, pal in paletas.items() %}
+          <label class="palette-option {{ 'is-active' if cfg.tema_paleta == chave }}">
+            <input type="radio" name="tema_paleta" value="{{ chave }}" {{ 'checked' if cfg.tema_paleta == chave }}>
+            <span class="palette-swatches" aria-hidden="true">
+              <span style="background:{{ pal.primaria }}"></span>
+              <span style="background:{{ pal.secundaria }}"></span>
+              <span style="background:{{ pal.sidebar }}"></span>
+            </span>
+            <span class="palette-name">{{ pal.nome }}</span>
+          </label>
+          {% endfor %}
+
+          <label class="palette-option {{ 'is-active' if cfg.tema_paleta == 'custom' }}">
+            <input type="radio" name="tema_paleta" value="custom" {{ 'checked' if cfg.tema_paleta == 'custom' }}>
+            <span class="palette-swatches" aria-hidden="true">
+              <span style="background:{{ cfg.cor_primaria }}"></span>
+              <span style="background:#0F8B6D"></span>
+              <span style="background:#1C1917"></span>
+            </span>
+            <span class="palette-name">Cor livre</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-grid mt-16">
+        <div class="form-field">
+          <label for="admin-cor-primaria">Cor principal personalizada</label>
+          <div class="color-picker-row">
+            <input type="color" id="admin-cor-primaria" name="cor_primaria" value="{{ cfg.cor_primaria }}" class="input-color">
+            <span class="col-num text-muted">{{ cfg.cor_primaria }}</span>
+          </div>
+          <span class="field-hint">Selecione "Cor livre" acima para usar exatamente esta cor.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="admin-tema-escuro">Modo claro / escuro</label>
+          <select id="admin-tema-escuro" name="tema_escuro" class="input">
+            <option value="auto" {{ 'selected' if cfg.tema_escuro == 'auto' }}>Automático (segue o dispositivo)</option>
+            <option value="claro" {{ 'selected' if cfg.tema_escuro == 'claro' }}>Sempre Claro</option>
+            <option value="escuro" {{ 'selected' if cfg.tema_escuro == 'escuro' }}>Sempre Escuro</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="switch-card mt-16" for="admin-modo-acessivel">
+        <input type="checkbox" id="admin-modo-acessivel" name="modo_acessivel" {{ 'checked' if cfg.modo_acessivel }}>
+        <div>
+          <strong>Modo Fácil / Letras Maiores (Recomendado para todas as idades)</strong>
+          <span>Aumenta o tamanho dos textos, botões e espaçamentos para leitura confortável e toque fácil.</span>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="panel admin-panel">
+    <div class="panel__header">
+      <h2>4. Catálogo, Pagamentos & Regras</h2>
+    </div>
+    <div class="panel__body panel__body--padded">
+      <div class="form-grid">
+        <div class="form-field span-2">
+          <label for="admin-categorias">Categorias de produtos (separadas por vírgula)</label>
+          <input type="text" id="admin-categorias" name="categorias" class="input" value="{{ cfg.categorias | join(', ') }}">
+        </div>
+
+        <div class="form-field">
+          <label for="admin-unidades">Unidades de medida (separadas por vírgula)</label>
+          <input type="text" id="admin-unidades" name="unidades" class="input" value="{{ cfg.unidades | join(', ') }}">
+          <span class="field-hint">Ex.: UN, KG, M, M², SC, L, PCT</span>
+        </div>
+
+        <div class="form-field">
+          <label for="admin-estoque-minimo">Estoque mínimo sugerido ao cadastrar</label>
+          <input type="number" id="admin-estoque-minimo" name="estoque_minimo_padrao" class="input input-num" min="0" value="{{ cfg.estoque_minimo_padrao }}">
+        </div>
+      </div>
+
+      <div class="form-field mt-16">
+        <span class="field-label">Formas de pagamento aceitas no PDV</span>
+        <div class="check-pills">
+          {% for f in cfg.formas_pagamento %}
+          <label class="check-pill">
+            <input type="checkbox" name="formas_pagamento" value="{{ f.id }}" {{ 'checked' if f.ativo }}>
+            <span>{{ f.icone }} {{ f.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <label class="switch-card mt-16" for="admin-sem-estoque">
+        <input type="checkbox" id="admin-sem-estoque" name="permitir_venda_sem_estoque" {{ 'checked' if cfg.permitir_venda_sem_estoque }}>
+        <div>
+          <strong>Permitir vender mesmo com estoque zerado</strong>
+          <span>Útil para itens sob encomenda, serviços ou quando a contagem ainda não foi lançada.</span>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="panel admin-panel">
+    <div class="panel__header">
+      <h2>5. Dados do Cupom / Recibo</h2>
+    </div>
+    <div class="panel__body panel__body--padded">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="admin-documento">CNPJ ou CPF</label>
+          <input type="text" id="admin-documento" name="documento" class="input" value="{{ cfg.documento or '' }}" placeholder="00.000.000/0001-00">
+        </div>
+        <div class="form-field">
+          <label for="admin-telefone">Telefone / WhatsApp</label>
+          <input type="text" id="admin-telefone" name="telefone" class="input" value="{{ cfg.telefone or '' }}" placeholder="(11) 99999-9999">
+        </div>
+        <div class="form-field span-2">
+          <label for="admin-endereco">Endereço completo</label>
+          <input type="text" id="admin-endereco" name="endereco" class="input" value="{{ cfg.endereco or '' }}" placeholder="Rua Exemplo, 123 - Centro">
+        </div>
+        <div class="form-field span-2">
+          <label for="admin-msg-cupom">Mensagem no rodapé do cupom</label>
+          <input type="text" id="admin-msg-cupom" name="mensagem_cupom" class="input" value="{{ cfg.mensagem_cupom }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="admin-save-bar">
+    <button type="submit" class="btn btn-primary btn-lg">
+      Salvar todas as configurações
+    </button>
+  </div>
+</form>
+
+<section class="panel admin-panel mt-16" aria-label="Produtos de demonstração">
+  <div class="panel__header">
+    <h2>Produtos de demonstração ({{ cfg.segmento_info.label }})</h2>
+    <span class="text-muted">{{ total_produtos }} cadastrados hoje</span>
+  </div>
+  <div class="panel__body panel__body--padded admin-demo-row">
+    <p class="text-muted">Quer testar o sistema rápido? Adicione os produtos de exemplo do segmento <strong>{{ cfg.segmento_info.label }}</strong> sem apagar nada do que já existe.</p>
+    <form method="POST" action="{{ url_for('admin.popular_exemplos') }}">
+      <button type="submit" class="btn btn-ghost">Popular exemplos de {{ cfg.segmento_info.label }}</button>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

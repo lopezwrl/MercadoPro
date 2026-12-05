@@ -15,8 +15,21 @@
   // ------------------------------------------------------------------
   // Estado em memória do carrinho atual
   // ------------------------------------------------------------------
+  const pdvApp = document.getElementById("pdv-app");
+  const permitirSemEstoque = pdvApp ? pdvApp.dataset.semEstoque === "true" : false;
+  const lojaMeta = pdvApp
+    ? {
+        nome: pdvApp.dataset.lojaNome || "Loja",
+        doc: pdvApp.dataset.lojaDoc || "",
+        tel: pdvApp.dataset.lojaTel || "",
+        end: pdvApp.dataset.lojaEnd || "",
+        msg: pdvApp.dataset.lojaMsg || "Obrigado pela preferência!",
+      }
+    : { nome: "Loja", doc: "", tel: "", end: "", msg: "Obrigado pela preferência!" };
+
   const carrinho = [];
-  let formaPagamento = "dinheiro";
+  const primeiroPgto = document.querySelector(".payment-method.is-active");
+  let formaPagamento = primeiroPgto ? primeiroPgto.getAttribute("data-forma") : "dinheiro";
   let indiceSelecionadoBusca = -1;
   let resultadosBusca = [];
 
@@ -44,8 +57,12 @@
   const modalRecibo = document.getElementById("modal-recibo");
   const reciboConteudo = document.getElementById("recibo-conteudo");
   const btnNovaVenda = document.getElementById("btn-nova-venda");
+  const btnImprimirRecibo = document.getElementById("btn-imprimir-recibo");
 
   if (!campoBusca) return; // Segurança: script só roda na página do PDV.
+  if (blocoDinheiro) {
+    blocoDinheiro.style.display = formaPagamento === "dinheiro" ? "block" : "none";
+  }
 
   // ------------------------------------------------------------------
   // Busca de produtos
@@ -68,29 +85,29 @@
 
   function renderizarResultados(produtos) {
     if (produtos.length === 0) {
-      listaResultados.innerHTML = `<div class="pdv-search__empty">Nenhum produto encontrado.</div>`;
+      listaResultados.innerHTML = `<div class="table-empty" style="padding:20px;">Nenhum produto encontrado.</div>`;
       listaResultados.classList.add("is-open");
       return;
     }
 
     listaResultados.innerHTML = produtos
       .map((produto, indice) => {
-        const semEstoque = produto.estoque <= 0;
+        const semEstoque = !permitirSemEstoque && produto.estoque <= 0;
         return `
-          <div class="pdv-search__item ${semEstoque ? "is-disabled" : ""}" data-indice="${indice}">
-            <div class="pdv-search__item-info">
+          <button type="button" class="pdv-result-item" data-indice="${indice}" ${semEstoque ? "disabled" : ""}>
+            <div class="pdv-result-item__info">
               <strong>${escapeHtml(produto.nome)}</strong>
               <span>Cód. ${escapeHtml(produto.codigo)} · Estoque: ${produto.estoque} ${escapeHtml(produto.unidade)}</span>
             </div>
-            <div class="pdv-search__item-price">${formatarMoeda(produto.preco_venda)}</div>
-          </div>
+            <div class="pdv-result-item__preco">${formatarMoeda(produto.preco_venda)}</div>
+          </button>
         `;
       })
       .join("");
 
     listaResultados.classList.add("is-open");
 
-    listaResultados.querySelectorAll(".pdv-search__item").forEach((el) => {
+    listaResultados.querySelectorAll(".pdv-result-item").forEach((el) => {
       el.addEventListener("click", () => {
         const indice = Number(el.getAttribute("data-indice"));
         selecionarProdutoDaBusca(indice);
@@ -107,7 +124,7 @@
 
   function selecionarProdutoDaBusca(indice) {
     const produto = resultadosBusca[indice];
-    if (!produto || produto.estoque <= 0) return;
+    if (!produto || (!permitirSemEstoque && produto.estoque <= 0)) return;
     adicionarAoCarrinho(produto);
     campoBusca.value = "";
     esconderResultados();
@@ -117,7 +134,7 @@
   campoBusca.addEventListener("input", debounce((e) => buscarProdutos(e.target.value), 220));
 
   campoBusca.addEventListener("keydown", (evento) => {
-    const itens = listaResultados.querySelectorAll(".pdv-search__item:not(.is-disabled)");
+    const itens = listaResultados.querySelectorAll(".pdv-result-item:not(:disabled)");
     if (evento.key === "ArrowDown") {
       evento.preventDefault();
       indiceSelecionadoBusca = Math.min(indiceSelecionadoBusca + 1, itens.length - 1);
@@ -138,9 +155,9 @@
   });
 
   function destacarItemBusca(itens) {
-    itens.forEach((el) => el.classList.remove("is-selected"));
+    itens.forEach((el) => el.classList.remove("is-focused"));
     if (itens[indiceSelecionadoBusca]) {
-      itens[indiceSelecionadoBusca].classList.add("is-selected");
+      itens[indiceSelecionadoBusca].classList.add("is-focused");
       itens[indiceSelecionadoBusca].scrollIntoView({ block: "nearest" });
     }
   }
@@ -155,7 +172,7 @@
   function adicionarAoCarrinho(produto) {
     const existente = carrinho.find((i) => i.produto_id === produto.id);
     if (existente) {
-      if (existente.quantidade + 1 > produto.estoque) {
+      if (!permitirSemEstoque && existente.quantidade + 1 > produto.estoque) {
         alert(`Estoque insuficiente. Disponível: ${produto.estoque} ${produto.unidade}.`);
         return;
       }
@@ -182,7 +199,7 @@
       removerDoCarrinho(produtoId);
       return;
     }
-    if (novaQuantidade > item.estoque_disponivel) {
+    if (!permitirSemEstoque && novaQuantidade > item.estoque_disponivel) {
       alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
       return;
     }
@@ -195,7 +212,7 @@
     if (!item) return;
     let quantidade = parseInt(valor, 10);
     if (isNaN(quantidade) || quantidade <= 0) quantidade = 1;
-    if (quantidade > item.estoque_disponivel) {
+    if (!permitirSemEstoque && quantidade > item.estoque_disponivel) {
       quantidade = item.estoque_disponivel;
       alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
     }
@@ -219,20 +236,18 @@
         .map(
           (item) => `
         <div class="cart-item" data-produto-id="${item.produto_id}">
-          <div class="cart-item__info">
-            <strong>${escapeHtml(item.nome)}</strong>
-            <span>Cód. ${escapeHtml(item.codigo)} · ${formatarMoeda(item.preco_unitario)} / ${escapeHtml(item.unidade)}</span>
+          <div>
+            <div class="cart-item__nome">${escapeHtml(item.nome)}</div>
+            <div class="cart-item__codigo">Cód. ${escapeHtml(item.codigo)} · ${formatarMoeda(item.preco_unitario)} / ${escapeHtml(item.unidade)}</div>
           </div>
-          <div class="cart-item__qty">
+          <div class="qty-control">
             <button type="button" data-acao="menos" aria-label="Diminuir quantidade">−</button>
-            <input type="text" inputmode="numeric" value="${item.quantidade}" data-acao="definir">
+            <input type="text" inputmode="numeric" value="${item.quantidade}" data-acao="definir" aria-label="Quantidade de ${escapeHtml(item.nome)}">
             <button type="button" data-acao="mais" aria-label="Aumentar quantidade">+</button>
           </div>
           <div class="cart-item__preco">${formatarMoeda(item.preco_unitario)}</div>
           <div class="cart-item__subtotal">${formatarMoeda(item.preco_unitario * item.quantidade)}</div>
-          <button type="button" class="cart-item__remover" data-acao="remover" aria-label="Remover item">
-            <svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-          </button>
+          <button type="button" class="cart-item__remove" data-acao="remover" aria-label="Remover ${escapeHtml(item.nome)}">&times;</button>
         </div>
       `
         )
@@ -321,10 +336,24 @@
   // ------------------------------------------------------------------
   botoesPagamento.forEach((botao) => {
     botao.addEventListener("click", () => {
-      botoesPagamento.forEach((b) => b.classList.remove("is-active"));
+      botoesPagamento.forEach((b) => {
+        b.classList.remove("is-active");
+        b.setAttribute("aria-pressed", "false");
+      });
       botao.classList.add("is-active");
+      botao.setAttribute("aria-pressed", "true");
       formaPagamento = botao.getAttribute("data-forma");
       blocoDinheiro.style.display = formaPagamento === "dinheiro" ? "block" : "none";
+      atualizarTroco();
+      atualizarEstadoBotaoFinalizar();
+    });
+  });
+
+  document.querySelectorAll(".cash-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = btn.getAttribute("data-preset");
+      const valor = preset === "exato" ? obterTotal() : parseFloat(preset);
+      campoRecebido.value = valor.toFixed(2).replace(".", ",");
       atualizarTroco();
       atualizarEstadoBotaoFinalizar();
     });
@@ -397,8 +426,19 @@
            <div class="receipt__row"><span>Troco</span><span>${formatarMoeda(venda.troco)}</span></div>`
         : "";
 
+    const cabecalhoLoja = `
+      <div class="receipt__header">
+        <strong>${escapeHtml(lojaMeta.nome)}</strong>
+        ${lojaMeta.doc ? `<div>Doc: ${escapeHtml(lojaMeta.doc)}</div>` : ""}
+        ${lojaMeta.end ? `<div>${escapeHtml(lojaMeta.end)}</div>` : ""}
+        ${lojaMeta.tel ? `<div>Tel: ${escapeHtml(lojaMeta.tel)}</div>` : ""}
+      </div>
+    `;
+
     reciboConteudo.innerHTML = `
       <div class="receipt">
+        ${cabecalhoLoja}
+        <div class="receipt__divider"></div>
         <div class="receipt__row"><strong>Venda ${venda.numero}</strong><span>${venda.data_hora}</span></div>
         <div class="receipt__divider"></div>
         ${linhasItens}
@@ -409,9 +449,14 @@
         <div class="receipt__divider"></div>
         <div class="receipt__row"><span>Pagamento</span><span>${nomeFormaPagamento(venda.forma_pagamento)}</span></div>
         ${linhaTroco}
+        <div class="receipt__footer">${escapeHtml(lojaMeta.msg)}</div>
       </div>
     `;
     modalRecibo.classList.add("is-open");
+  }
+
+  if (btnImprimirRecibo) {
+    btnImprimirRecibo.addEventListener("click", () => window.print());
   }
 
   function nomeFormaPagamento(forma) {
