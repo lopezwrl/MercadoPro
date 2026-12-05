@@ -71,7 +71,7 @@
             <td class="col-right">
               <div style="display:flex; gap:6px; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="verDetalhesVenda({{ v.id }})">Detalhes</button>
-                {% if v.status == "concluida" %}
+                {% if v.status == "concluida" and usuario_atual and usuario_atual.eh_admin %}
                 <form method="post" action="{{ url_for('vendas.cancelar', venda_id=v.id) }}"
                       onsubmit="return confirm('Cancelar a venda {{ v.numero }} e devolver os itens ao estoque?');">
                   <button type="submit" class="btn btn-danger btn-sm">Estornar</button>

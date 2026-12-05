@@ -1,16 +1,19 @@
 import csv
 import io
+import json
 from datetime import datetime, date
+from decimal import Decimal
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response
 
 from models import db
 from models.configuracao import ConfiguracaoLoja
+from models.cliente import Cliente, MovimentacaoFiado
 from models.estoque import MovimentacaoEstoque
 from models.produto import Produto
 from models.venda import Venda, ItemVenda
 from models.caixa import MovimentacaoCaixa
-from utils import para_decimal, gerar_numero_venda, obter_caixa_aberto
+from utils import para_decimal, gerar_numero_venda, obter_caixa_aberto, obter_usuario_atual, admin_requerido
 
 vendas_bp = Blueprint("vendas", __name__)
 
@@ -21,13 +24,14 @@ def pdv():
     if not caixa:
         flash("Abra o caixa antes de iniciar as vendas.", "aviso")
         return redirect(url_for("caixa.index"))
-    return render_template("pdv.html", caixa=caixa)
+    clientes = Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all()
+    return render_template("pdv.html", caixa=caixa, clientes=clientes)
 
 
 @vendas_bp.route("/pdv/finalizar", methods=["POST"])
 def finalizar_venda():
     """Recebe o carrinho montado no navegador e recalcula TUDO no servidor
-    antes de gravar. Nunca confia nos totais calculados no JavaScript.
+    antes de gravar, validando estoque, limite de fiado, pagamento misto e taxas.
     """
     caixa = obter_caixa_aberto()
     if not caixa:
@@ -36,8 +40,10 @@ def finalizar_venda():
     dados = request.get_json(silent=True) or {}
     itens_recebidos = dados.get("itens", [])
     forma_pagamento = (dados.get("forma_pagamento") or "").strip().lower()
+    pagamentos_misto = dados.get("pagamentos") or []
     desconto = para_decimal(dados.get("desconto"))
     valor_recebido_bruto = dados.get("valor_recebido")
+    cliente_id = dados.get("cliente_id")
 
     if not itens_recebidos:
         return jsonify({"erro": "A venda precisa ter ao menos um item."}), 400
@@ -45,10 +51,14 @@ def finalizar_venda():
     if forma_pagamento not in Venda.FORMAS_PAGAMENTO:
         return jsonify({"erro": "Forma de pagamento inválida."}), 400
 
-    # --- Valida e recalcula cada item a partir do banco de dados ---
+    cliente = None
+    if cliente_id:
+        cliente = Cliente.query.get(cliente_id)
+        if not cliente or not cliente.ativo:
+            return jsonify({"erro": "Cliente selecionado não encontrado ou inativo."}), 400
+
     itens_para_gravar = []
     subtotal = para_decimal(0)
-
     cfg = ConfiguracaoLoja.obter_ou_criar()
 
     for item in itens_recebidos:
@@ -74,7 +84,6 @@ def finalizar_venda():
         preco_unitario = produto.preco_venda
         subtotal_item = para_decimal(preco_unitario * quantidade)
         subtotal += subtotal_item
-
         itens_para_gravar.append({
             "produto": produto,
             "quantidade": quantidade,
@@ -89,33 +98,85 @@ def finalizar_venda():
 
     total = para_decimal(subtotal - desconto)
 
-    valor_recebido = None
-    troco = para_decimal(0)
-
-    if forma_pagamento == "dinheiro":
-        valor_recebido = para_decimal(valor_recebido_bruto)
-        if valor_recebido < total:
-            return jsonify({"erro": "Valor recebido insuficiente para cobrir o total da venda."}), 400
-        troco = para_decimal(valor_recebido - total)
+    # Normaliza lista de pagamentos (simples ou misto)
+    pagamentos_finais = []
+    if forma_pagamento == "misto":
+        if not isinstance(pagamentos_misto, list) or len(pagamentos_misto) < 2:
+            return jsonify({"erro": "No pagamento misto, informe ao menos 2 formas de pagamento."}), 400
+        for p in pagamentos_misto:
+            f_id = (p.get("forma") or "").strip().lower()
+            v_p = para_decimal(p.get("valor"))
+            if f_id not in ("dinheiro", "pix", "debito", "credito", "fiado"):
+                return jsonify({"erro": f"Forma inválida no pagamento misto: {f_id}."}), 400
+            if v_p <= 0:
+                return jsonify({"erro": "Todos os valores no pagamento misto devem ser maiores que zero."}), 400
+            pagamentos_finais.append({"forma": f_id, "valor": v_p})
     else:
-        # Pix e cartões: não há troco; se um valor foi informado, ele é ignorado.
-        valor_recebido = total
-        troco = para_decimal(0)
+        val_simples = para_decimal(valor_recebido_bruto) if forma_pagamento == "dinheiro" else total
+        pagamentos_finais.append({"forma": forma_pagamento, "valor": val_simples})
 
-    # --- Grava a venda de forma atômica ---
+    soma_paga = para_decimal(sum((p["valor"] for p in pagamentos_finais), Decimal("0.00")))
+    if soma_paga < total:
+        return jsonify({"erro": "Valor total informado nos pagamentos é menor que o total da venda."}), 400
+
+    valor_dinheiro_entregue = para_decimal(
+        sum((p["valor"] for p in pagamentos_finais if p["forma"] == "dinheiro"), Decimal("0.00"))
+    )
+    troco = para_decimal(soma_paga - total)
+    if troco > valor_dinheiro_entregue:
+        return jsonify({"erro": "Troco só pode existir sobre a parcela paga em dinheiro."}), 400
+
+    valor_dinheiro_liquido = para_decimal(valor_dinheiro_entregue - troco)
+    valor_fiado = para_decimal(
+        sum((p["valor"] for p in pagamentos_finais if p["forma"] == "fiado"), Decimal("0.00"))
+    )
+
+    if valor_fiado > 0:
+        if not cliente:
+            return jsonify({"erro": "Selecione um cliente para lançar pagamento no Fiado."}), 400
+        if cliente.limite_credito > 0 and (cliente.saldo_devedor + valor_fiado) > cliente.limite_credito:
+            return jsonify({
+                "erro": f"Limite de crédito excedido para {cliente.nome}. Disponível: R$ {cliente.limite_disponivel:.2f}."
+            }), 400
+
+    # Calcula taxa estimada de cartão
+    taxa_cartao = para_decimal(0)
+    for p in pagamentos_finais:
+        if p["forma"] == "debito":
+            taxa_cartao += para_decimal(p["valor"] * (cfg.taxa_debito / Decimal("100")))
+        elif p["forma"] == "credito":
+            taxa_cartao += para_decimal(p["valor"] * (cfg.taxa_credito / Decimal("100")))
+
+    # Ajusta valor líquido no JSON salvo (descontando troco do dinheiro)
+    pagamentos_registrados = []
+    troco_restante = troco
+    for p in pagamentos_finais:
+        val_liq = p["valor"]
+        if p["forma"] == "dinheiro" and troco_restante > 0:
+            abat = min(val_liq, troco_restante)
+            val_liq = para_decimal(val_liq - abat)
+            troco_restante = para_decimal(troco_restante - abat)
+        pagamentos_registrados.append({"forma": p["forma"], "valor": float(val_liq)})
+
+    usuario_atual = obter_usuario_atual()
     venda = Venda(
         numero=gerar_numero_venda(),
         subtotal=subtotal,
         desconto=desconto,
         total=total,
         forma_pagamento=forma_pagamento,
-        valor_recebido=valor_recebido,
+        pagamentos_json=json.dumps(pagamentos_registrados, ensure_ascii=False),
+        taxa_cartao=taxa_cartao,
+        valor_recebido=soma_paga if valor_dinheiro_entregue > 0 else total,
         troco=troco,
         status="concluida",
         caixa_id=caixa.id,
+        cliente_id=cliente.id if cliente else None,
+        usuario_id=usuario_atual.id if usuario_atual else None,
         data_hora=datetime.utcnow(),
     )
     db.session.add(venda)
+    db.session.flush()
 
     for item in itens_para_gravar:
         produto = item["produto"]
@@ -138,12 +199,23 @@ def finalizar_venda():
             observacao=f"Venda {venda.numero}",
         ))
 
-    if forma_pagamento == "dinheiro":
+    if valor_dinheiro_liquido > 0:
         db.session.add(MovimentacaoCaixa(
             caixa_id=caixa.id,
             tipo="venda",
             descricao=f"Venda {venda.numero} (dinheiro)",
-            valor=total,
+            valor=valor_dinheiro_liquido,
+        ))
+
+    if valor_fiado > 0 and cliente:
+        cliente.saldo_devedor = para_decimal(cliente.saldo_devedor + valor_fiado)
+        db.session.add(MovimentacaoFiado(
+            cliente_id=cliente.id,
+            venda_id=venda.id,
+            tipo="debito",
+            valor=valor_fiado,
+            forma_pagamento="fiado",
+            descricao=f"Compra {venda.numero}",
         ))
 
     db.session.commit()
@@ -160,8 +232,6 @@ def listar():
     forma = request.args.get("forma_pagamento", "")
 
     query = Venda.query
-
-    data_filtrada = None
     if data_str:
         try:
             data_filtrada = datetime.strptime(data_str, "%Y-%m-%d").date()
@@ -169,7 +239,7 @@ def listar():
             fim = datetime.combine(data_filtrada, datetime.max.time())
             query = query.filter(Venda.data_hora.between(inicio, fim))
         except ValueError:
-            data_filtrada = None
+            pass
 
     if forma:
         query = query.filter(Venda.forma_pagamento == forma)
@@ -192,6 +262,7 @@ def detalhes(venda_id):
 
 
 @vendas_bp.route("/vendas/<int:venda_id>/cancelar", methods=["POST"])
+@admin_requerido
 def cancelar(venda_id):
     venda = Venda.query.get_or_404(venda_id)
     if venda.status == "cancelada":
@@ -214,7 +285,10 @@ def cancelar(venda_id):
                 )
             )
 
-    if venda.forma_pagamento == "dinheiro":
+    valor_dinheiro = para_decimal(
+        sum((para_decimal(p["valor"]) for p in venda.pagamentos if p.get("forma") == "dinheiro"), Decimal("0.00"))
+    )
+    if valor_dinheiro > 0:
         caixa = obter_caixa_aberto()
         if caixa and caixa.id == venda.caixa_id:
             db.session.add(
@@ -222,12 +296,27 @@ def cancelar(venda_id):
                     caixa_id=caixa.id,
                     tipo="saida",
                     descricao=f"Estorno venda {venda.numero} (dinheiro)",
-                    valor=venda.total,
+                    valor=valor_dinheiro,
                 )
             )
 
+    valor_fiado = para_decimal(
+        sum((para_decimal(p["valor"]) for p in venda.pagamentos if p.get("forma") == "fiado"), Decimal("0.00"))
+    )
+    if valor_fiado > 0 and venda.cliente:
+        venda.cliente.saldo_devedor = max(Decimal("0.00"), para_decimal(venda.cliente.saldo_devedor - valor_fiado))
+        db.session.add(
+            MovimentacaoFiado(
+                cliente_id=venda.cliente.id,
+                venda_id=venda.id,
+                tipo="estorno",
+                valor=valor_fiado,
+                descricao=f"Estorno venda {venda.numero}",
+            )
+        )
+
     db.session.commit()
-    flash(f"Venda {venda.numero} cancelada e itens devolvidos ao estoque.", "sucesso")
+    flash(f"Venda {venda.numero} cancelada e estornada.", "sucesso")
     return redirect(url_for("vendas.listar"))
 
 
@@ -236,12 +325,13 @@ def exportar_csv():
     vendas = Venda.query.order_by(Venda.data_hora.desc()).limit(1000).all()
     saida = io.StringIO()
     writer = csv.writer(saida, delimiter=";")
-    writer.writerow(["Numero", "Data", "Itens", "Subtotal", "Desconto", "Total", "Pagamento", "Status"])
+    writer.writerow(["Numero", "Data", "Itens", "Subtotal", "Desconto", "Total", "Taxa Cartao", "Pagamento", "Cliente", "Status"])
     for v in vendas:
         writer.writerow([
             v.numero, v.data_hora.strftime("%d/%m/%Y %H:%M:%S"), v.quantidade_itens,
             f"{v.subtotal:.2f}", f"{v.desconto:.2f}", f"{v.total:.2f}",
-            v.forma_pagamento, v.status,
+            f"{(v.taxa_cartao or 0):.2f}", v.forma_pagamento,
+            v.cliente.nome if v.cliente else "", v.status,
         ])
     return Response(
         saida.getvalue(),

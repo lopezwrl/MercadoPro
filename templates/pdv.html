@@ -16,6 +16,7 @@
   class="pdv-layout"
   id="pdv-app"
   data-sem-estoque="{{ 'true' if config_loja.permitir_venda_sem_estoque else 'false' }}"
+  data-bipagem="{{ 'true' if config_loja.bipagem_automatica else 'false' }}"
   data-loja-nome="{{ config_loja.nome_loja }}"
   data-loja-doc="{{ config_loja.documento or '' }}"
   data-loja-tel="{{ config_loja.telefone or '' }}"
@@ -55,6 +56,17 @@
 
   <div class="summary-panel">
     <div class="summary-panel__section">
+      <div class="form-field" style="margin-bottom:12px;">
+        <label for="pdv-cliente">Cliente (opcional — obrigatório para Fiado)</label>
+        <select id="pdv-cliente" class="input">
+          <option value="" data-tel="">Consumidor não identificado</option>
+          {% for cli in clientes %}
+          <option value="{{ cli.id }}" data-tel="{{ cli.telefone or '' }}">
+            {{ cli.nome }}{% if cli.saldo_devedor > 0 %} (Deve {{ cli.saldo_devedor | moeda }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
       <div class="summary-row"><span>Subtotal</span><strong id="valor-subtotal">R$ 0,00</strong></div>
       <div class="summary-row is-discount">
         <label for="campo-desconto">Desconto (R$)</label>
@@ -68,31 +80,66 @@
     </div>
 
     <div class="summary-panel__section">
-      <span class="field-label" id="label-pagamento">Forma de pagamento</span>
-      <div class="payment-methods" role="group" aria-labelledby="label-pagamento">
-        {% for f in config_loja.formas_pagamento_ativas %}
-        <button
-          type="button"
-          class="payment-method {{ 'is-active' if loop.first }}"
-          data-forma="{{ f.id }}"
-          aria-pressed="{{ 'true' if loop.first else 'false' }}"
-        >
-          {{ svg_icon(f.icone, 'icon') }}
-          <span>{{ f.label }}</span>
-        </button>
-        {% endfor %}
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="field-label" id="label-pagamento">Forma de pagamento</span>
+        <button type="button" id="btn-toggle-misto" class="btn btn-ghost btn-sm" aria-pressed="false">Dividir (Misto)</button>
       </div>
 
-      <div id="bloco-dinheiro" class="mt-16">
-        <div class="form-field">
-          <label for="campo-valor-recebido">Valor recebido (R$)</label>
-          <input type="text" id="campo-valor-recebido" class="input input-num" placeholder="0,00" inputmode="decimal">
+      <div id="bloco-pgto-simples">
+        <div class="payment-methods" role="group" aria-labelledby="label-pagamento">
+          {% for f in config_loja.formas_pagamento_ativas %}
+          <button
+            type="button"
+            class="payment-method {{ 'is-active' if loop.first }}"
+            data-forma="{{ f.id }}"
+            aria-pressed="{{ 'true' if loop.first else 'false' }}"
+          >
+            {{ svg_icon(f.icone, 'icon') }}
+            <span>{{ f.label }}</span>
+          </button>
+          {% endfor %}
         </div>
-        <div class="cash-presets" aria-label="Atalhos de cédulas">
-          <button type="button" class="cash-preset-btn" data-preset="exato">Exato</button>
-          <button type="button" class="cash-preset-btn" data-preset="20">R$ 20</button>
-          <button type="button" class="cash-preset-btn" data-preset="50">R$ 50</button>
-          <button type="button" class="cash-preset-btn" data-preset="100">R$ 100</button>
+
+        <div id="bloco-dinheiro" class="mt-16">
+          <div class="form-field">
+            <label for="campo-valor-recebido">Valor recebido (R$)</label>
+            <input type="text" id="campo-valor-recebido" class="input input-num" placeholder="0,00" inputmode="decimal">
+          </div>
+          <div class="cash-presets" aria-label="Atalhos de cédulas">
+            <button type="button" class="cash-preset-btn" data-preset="exato">Exato</button>
+            <button type="button" class="cash-preset-btn" data-preset="20">R$ 20</button>
+            <button type="button" class="cash-preset-btn" data-preset="50">R$ 50</button>
+            <button type="button" class="cash-preset-btn" data-preset="100">R$ 100</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bloco-pgto-misto" class="mt-16" style="display:none;">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="misto-forma-1">1ª Forma</label>
+            <select id="misto-forma-1" class="input">
+              {% for f in config_loja.formas_pagamento_ativas %}
+              <option value="{{ f.id }}">{{ f.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="misto-valor-1">Valor 1 (R$)</label>
+            <input type="text" id="misto-valor-1" class="input input-num" placeholder="0,00" inputmode="decimal">
+          </div>
+          <div class="form-field">
+            <label for="misto-forma-2">2ª Forma</label>
+            <select id="misto-forma-2" class="input">
+              {% for f in config_loja.formas_pagamento_ativas %}
+              <option value="{{ f.id }}" {{ 'selected' if loop.index == 2 }}>{{ f.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="misto-valor-2">Valor 2 (R$)</label>
+            <input type="text" id="misto-valor-2" class="input input-num" placeholder="0,00" inputmode="decimal">
+          </div>
         </div>
       </div>
 
@@ -119,7 +166,8 @@
     <div class="modal__body">
       <div id="recibo-conteudo"></div>
     </div>
-    <div class="modal__footer">
+    <div class="modal__footer" style="flex-wrap:wrap;">
+      <a id="btn-whatsapp-recibo" href="#" target="_blank" rel="noopener" class="btn btn-ghost">WhatsApp</a>
       <button type="button" id="btn-imprimir-recibo" class="btn btn-ghost">
         {{ svg_icon('printer', 'icon') }}
         Imprimir cupom

@@ -1,7 +1,8 @@
 import os
 from decimal import Decimal
 
-from flask import Flask
+from flask import Flask, request, redirect, url_for
+from sqlalchemy import text
 
 from config import config_by_name
 from models import db
@@ -23,6 +24,39 @@ def formatar_moeda(valor):
     return f"-{texto}" if negativo else texto
 
 
+def _garantir_colunas_sqlite():
+    """Adiciona novas colunas em tabelas já existentes no SQLite sem perda de dados."""
+    migracoes = {
+        "vendas": [
+            ("cliente_id", "INTEGER"),
+            ("usuario_id", "INTEGER"),
+            ("pagamentos_json", "TEXT DEFAULT '[]'"),
+            ("taxa_cartao", "NUMERIC(10, 2) DEFAULT 0.00"),
+        ],
+        "caixas": [
+            ("usuario_id", "INTEGER"),
+            ("saldo_contado", "NUMERIC(10, 2)"),
+            ("diferenca", "NUMERIC(10, 2)"),
+            ("observacao_fechamento", "VARCHAR(255)"),
+        ],
+        "configuracoes_loja": [
+            ("taxa_debito", "NUMERIC(5, 2) DEFAULT 1.99"),
+            ("taxa_credito", "NUMERIC(5, 2) DEFAULT 3.99"),
+            ("bipagem_automatica", "BOOLEAN DEFAULT 1"),
+            ("exigir_login", "BOOLEAN DEFAULT 1"),
+        ],
+    }
+    for tabela, colunas in migracoes.items():
+        existentes = {
+            row[1]
+            for row in db.session.execute(text(f"PRAGMA table_info({tabela})")).fetchall()
+        }
+        for nome_col, definicao in colunas:
+            if nome_col not in existentes:
+                db.session.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {nome_col} {definicao}"))
+    db.session.commit()
+
+
 def create_app(env=None):
     env = env or os.environ.get("FLASK_ENV", "development")
     app = Flask(__name__)
@@ -36,16 +70,35 @@ def create_app(env=None):
     @app.context_processor
     def injetar_globais():
         from models.configuracao import ConfiguracaoLoja
-        from utils import obter_caixa_aberto
+        from utils import obter_caixa_aberto, obter_usuario_atual
 
         cfg = ConfiguracaoLoja.obter_ou_criar(
-            nome_padrao=app.config.get("NOME_LOJA", "Comércio Local")
+            nome_padrao=app.config.get("NOME_LOJA", "Minha Loja")
         )
         return {
             "nome_loja": cfg.nome_loja,
             "config_loja": cfg,
             "caixa_global": obter_caixa_aberto(),
+            "usuario_atual": obter_usuario_atual(),
         }
+
+    with app.app_context():
+        db.create_all()
+        _garantir_colunas_sqlite()
+        from models.usuario import Usuario
+        Usuario.garantir_padrao()
+
+    @app.before_request
+    def exigir_autenticacao():
+        if request.endpoint in ("static", "auth.login", "auth.logout"):
+            return None
+        from models.configuracao import ConfiguracaoLoja
+        from utils import obter_usuario_atual
+
+        cfg = ConfiguracaoLoja.obter_ou_criar()
+        if cfg.exigir_login and not obter_usuario_atual():
+            return redirect(url_for("auth.login"))
+        return None
 
     # Registro dos blueprints (mantém as rotas organizadas por módulo/tela).
     from routes.dashboard import dashboard_bp
@@ -53,15 +106,20 @@ def create_app(env=None):
     from routes.vendas import vendas_bp
     from routes.caixa import caixa_bp
     from routes.admin import admin_bp
+    from routes.auth import auth_bp
+    from routes.clientes import clientes_bp
+    from routes.relatorios import relatorios_bp
+    from routes.compras import compras_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(produtos_bp)
     app.register_blueprint(vendas_bp)
     app.register_blueprint(caixa_bp)
     app.register_blueprint(admin_bp)
-
-    with app.app_context():
-        db.create_all()
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(clientes_bp)
+    app.register_blueprint(relatorios_bp)
+    app.register_blueprint(compras_bp)
 
     return app
 

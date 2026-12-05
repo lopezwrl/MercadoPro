@@ -7,7 +7,7 @@ from sqlalchemy import or_
 from models import db
 from models.estoque import MovimentacaoEstoque
 from models.produto import Produto
-from utils import para_decimal
+from utils import para_decimal, admin_requerido
 
 produtos_bp = Blueprint("produtos", __name__, url_prefix="/produtos")
 
@@ -56,6 +56,7 @@ def listar():
 
 
 @produtos_bp.route("/novo", methods=["GET", "POST"])
+@admin_requerido
 def novo():
     if request.method == "POST":
         erro = _salvar_produto(None)
@@ -69,6 +70,7 @@ def novo():
 
 
 @produtos_bp.route("/<int:produto_id>/editar", methods=["GET", "POST"])
+@admin_requerido
 def editar(produto_id):
     produto = Produto.query.get_or_404(produto_id)
 
@@ -84,6 +86,7 @@ def editar(produto_id):
 
 
 @produtos_bp.route("/<int:produto_id>/alternar-status", methods=["POST"])
+@admin_requerido
 def alternar_status(produto_id):
     produto = Produto.query.get_or_404(produto_id)
     produto.ativo = not produto.ativo
@@ -147,6 +150,7 @@ def _salvar_produto(produto):
 
 
 @produtos_bp.route("/<int:produto_id>/movimentar", methods=["POST"])
+@admin_requerido
 def movimentar_estoque(produto_id):
     produto = Produto.query.get_or_404(produto_id)
     tipo = request.form.get("tipo", "entrada").strip()
@@ -192,6 +196,28 @@ def movimentar_estoque(produto_id):
     db.session.commit()
     flash(f"Estoque de '{produto.nome}' atualizado para {produto.estoque} {produto.unidade}.", "sucesso")
     return redirect(url_for("produtos.listar"))
+
+
+@produtos_bp.route("/etiquetas")
+def etiquetas():
+    categoria = request.args.get("categoria", "").strip()
+    query = Produto.query.filter(Produto.ativo.is_(True))
+    if categoria:
+        query = query.filter(Produto.categoria == categoria)
+    produtos = query.order_by(Produto.nome.asc()).all()
+    categorias = [
+        c[0] for c in db.session.query(Produto.categoria)
+        .filter(Produto.categoria.isnot(None))
+        .distinct()
+        .order_by(Produto.categoria)
+        .all()
+    ]
+    return render_template(
+        "etiquetas.html",
+        produtos=produtos,
+        categorias=categorias,
+        categoria_selecionada=categoria,
+    )
 
 
 @produtos_bp.route("/exportar-csv")

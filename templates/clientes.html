@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Clientes{% endblock %}
+{% block cabecalho %}Clientes e Fiado{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Cadastro de clientes, limite de crédito e recebimentos a prazo</p>{% endblock %}
+
+{% block acoes_topbar %}
+<button type="button" class="btn btn-primary" data-modal-open="modal-novo-cliente">
+  {{ svg_icon('plus', 'icon') }}
+  Novo cliente
+</button>
+{% endblock %}
+
+{% block conteudo %}
+
+<section class="metrics-strip" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+  <div class="metric-cell">
+    <span class="metric-cell__label">Clientes listados</span>
+    <span class="metric-cell__value">{{ clientes | length }}</span>
+    <span class="metric-cell__sub">Base cadastrada</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Com saldo em aberto</span>
+    <span class="metric-cell__value">{{ qtd_devedores }}</span>
+    <span class="metric-cell__sub">Contas a receber</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Total em fiado</span>
+    <span class="metric-cell__value">{{ total_a_receber | moeda }}</span>
+    <span class="metric-cell__sub">Saldo pendente</span>
+  </div>
+</section>
+
+<form method="get" class="filter-bar">
+  <div class="form-field filter-bar__search">
+    <label for="q-cli">Buscar cliente</label>
+    <input class="input" type="text" id="q-cli" name="q" placeholder="Nome, telefone ou CPF" value="{{ termo }}">
+  </div>
+  <div class="form-field">
+    <label for="filtro-cli">Exibir</label>
+    <select class="input" id="filtro-cli" name="filtro">
+      <option value="todos" {{ 'selected' if filtro == 'todos' }}>Todos os clientes</option>
+      <option value="devedores" {{ 'selected' if filtro == 'devedores' }}>Apenas com saldo devedor</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+</form>
+
+<div class="panel">
+  <div class="panel__body">
+    {% if clientes %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Telefone</th>
+            <th class="col-right">Limite</th>
+            <th class="col-right">Saldo devedor</th>
+            <th class="col-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in clientes %}
+          <tr>
+            <td>
+              <span class="cell-primary">{{ c.nome }}</span>
+              {% if c.documento %}<span class="cell-sub">{{ c.documento }}</span>{% endif %}
+            </td>
+            <td class="col-num">{{ c.telefone or '—' }}</td>
+            <td class="col-num col-right">{{ (c.limite_credito | moeda) if c.limite_credito > 0 else 'Livre' }}</td>
+            <td class="col-num col-right {{ 'text-danger cell-primary' if c.saldo_devedor > 0 else 'text-muted' }}">
+              {{ c.saldo_devedor | moeda }}
+            </td>
+            <td class="col-right">
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                {% if c.saldo_devedor > 0 %}
+                <button type="button" class="btn btn-success btn-sm"
+                        onclick="abrirPagamentoFiado({{ c.id }}, '{{ c.nome | e }}', {{ c.saldo_devedor }})">
+                  Receber
+                </button>
+                {% endif %}
+                <button type="button" class="btn btn-ghost btn-sm" onclick="verExtrato({{ c.id }})">Extrato</button>
+                <button type="button" class="btn btn-secondary btn-sm"
+                        onclick="abrirEdicaoCliente({{ c.id }}, '{{ c.nome | e }}', '{{ (c.telefone or '') | e }}', '{{ (c.documento or '') | e }}', '{{ c.limite_credito }}', '{{ (c.observacao or '') | e }}')">
+                  Editar
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty">
+      <strong>Nenhum cliente cadastrado</strong>
+      <span>Cadastre clientes para vincular vendas ou controlar fiado/crediário.</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-novo-cliente">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Novo cliente</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('clientes.criar') }}">
+      <div class="modal__body">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="nc-nome">Nome completo *</label>
+            <input class="input" type="text" id="nc-nome" name="nome" required>
+          </div>
+          <div class="form-field">
+            <label for="nc-tel">Telefone / WhatsApp</label>
+            <input class="input" type="text" id="nc-tel" name="telefone" placeholder="(11) 99999-9999">
+          </div>
+          <div class="form-field">
+            <label for="nc-doc">CPF / CNPJ</label>
+            <input class="input" type="text" id="nc-doc" name="documento">
+          </div>
+          <div class="form-field span-2">
+            <label for="nc-limite">Limite de fiado (R$ — deixe 0 para sem limite)</label>
+            <input class="input input-num" type="text" id="nc-limite" name="limite_credito" value="0,00">
+          </div>
+          <div class="form-field span-2">
+            <label for="nc-obs">Observação</label>
+            <input class="input" type="text" id="nc-obs" name="observacao">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Cadastrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-editar-cliente">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Editar cliente</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" id="form-editar-cliente">
+      <div class="modal__body">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="ec-nome">Nome completo *</label>
+            <input class="input" type="text" id="ec-nome" name="nome" required>
+          </div>
+          <div class="form-field">
+            <label for="ec-tel">Telefone / WhatsApp</label>
+            <input class="input" type="text" id="ec-tel" name="telefone">
+          </div>
+          <div class="form-field">
+            <label for="ec-doc">CPF / CNPJ</label>
+            <input class="input" type="text" id="ec-doc" name="documento">
+          </div>
+          <div class="form-field span-2">
+            <label for="ec-limite">Limite de fiado (R$)</label>
+            <input class="input input-num" type="text" id="ec-limite" name="limite_credito">
+          </div>
+          <div class="form-field span-2">
+            <label for="ec-obs">Observação</label>
+            <input class="input" type="text" id="ec-obs" name="observacao">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-pagar-fiado">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Receber pagamento de fiado</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" id="form-pagar-fiado">
+      <div class="modal__body">
+        <p class="cell-primary" id="pf-nome"></p>
+        <p class="text-muted" id="pf-saldo" style="margin-bottom:14px;"></p>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="pf-valor">Valor pago (R$)</label>
+            <input class="input input-num" type="text" id="pf-valor" name="valor" required>
+          </div>
+          <div class="form-field">
+            <label for="pf-forma">Forma</label>
+            <select class="input" id="pf-forma" name="forma_pagamento">
+              <option value="dinheiro">Dinheiro (entra no caixa)</option>
+              <option value="pix">Pix</option>
+              <option value="debito">Débito</option>
+              <option value="credito">Crédito</option>
+            </select>
+          </div>
+          <div class="form-field span-2">
+            <label for="pf-obs">Observação</label>
+            <input class="input" type="text" id="pf-obs" name="observacao" placeholder="Opcional">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-success">Confirmar recebimento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-extrato-cliente">
+  <div class="modal">
+    <div class="modal__header">
+      <h3 id="ext-titulo">Extrato do cliente</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <div class="modal__body">
+      <div id="ext-conteudo" class="receipt">Carregando...</div>
+    </div>
+    <div class="modal__footer">
+      <button type="button" class="btn btn-ghost" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function abrirEdicaoCliente(id, nome, tel, doc, limite, obs) {
+    document.getElementById("form-editar-cliente").action = `/clientes/${id}/editar`;
+    document.getElementById("ec-nome").value = nome;
+    document.getElementById("ec-tel").value = tel;
+    document.getElementById("ec-doc").value = doc;
+    document.getElementById("ec-limite").value = Number(limite || 0).toFixed(2).replace(".", ",");
+    document.getElementById("ec-obs").value = obs;
+    document.getElementById("modal-editar-cliente").classList.add("is-open");
+  }
+
+  function abrirPagamentoFiado(id, nome, saldo) {
+    document.getElementById("form-pagar-fiado").action = `/clientes/${id}/pagar`;
+    document.getElementById("pf-nome").textContent = nome;
+    document.getElementById("pf-saldo").textContent = `Saldo devedor atual: ${window.Loja.formatarMoeda(saldo)}`;
+    document.getElementById("pf-valor").value = Number(saldo).toFixed(2).replace(".", ",");
+    document.getElementById("modal-pagar-fiado").classList.add("is-open");
+  }
+
+  async function verExtrato(id) {
+    const modal = document.getElementById("modal-extrato-cliente");
+    const box = document.getElementById("ext-conteudo");
+    box.innerHTML = "Carregando...";
+    modal.classList.add("is-open");
+    const resp = await fetch(`/clientes/${id}/extrato`);
+    const data = await resp.json();
+    document.getElementById("ext-titulo").textContent = `Extrato — ${data.cliente.nome}`;
+    if (!data.movimentacoes.length) {
+      box.innerHTML = "Nenhuma movimentação registrada.";
+      return;
+    }
+    box.innerHTML = data.movimentacoes.map((m) => `
+      <div class="receipt__row">
+        <span>${m.data_hora} · ${m.tipo.toUpperCase()} (${m.descricao})</span>
+        <strong>${window.Loja.formatarMoeda(m.valor)}</strong>
+      </div>
+    `).join("") + `<div class="receipt__divider"></div><div class="receipt__row receipt__total"><span>Saldo devedor</span><span>${window.Loja.formatarMoeda(data.cliente.saldo_devedor)}</span></div>`;
+  }
+</script>
+{% endblock %}

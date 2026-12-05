@@ -12,6 +12,7 @@ from models.configuracao import (
     FORMAS_PAGAMENTO_PADRAO,
 )
 from models.produto import Produto
+from utils import para_decimal, admin_requerido
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -30,6 +31,7 @@ def _limpar_lista(texto, maiusculo=False):
 
 
 @admin_bp.route("/")
+@admin_requerido
 def index():
     cfg = ConfiguracaoLoja.obter_ou_criar()
     total_produtos = Produto.query.count()
@@ -42,6 +44,7 @@ def index():
 
 
 @admin_bp.route("/salvar", methods=["POST"])
+@admin_requerido
 def salvar():
     cfg = ConfiguracaoLoja.obter_ou_criar()
 
@@ -87,6 +90,10 @@ def salvar():
         est_min = 5
     cfg.estoque_minimo_padrao = est_min
     cfg.permitir_venda_sem_estoque = request.form.get("permitir_venda_sem_estoque") == "on"
+    cfg.bipagem_automatica = request.form.get("bipagem_automatica") == "on"
+    cfg.exigir_login = request.form.get("exigir_login") == "on"
+    cfg.taxa_debito = max(Decimal("0.00"), para_decimal(request.form.get("taxa_debito")))
+    cfg.taxa_credito = max(Decimal("0.00"), para_decimal(request.form.get("taxa_credito")))
 
     cfg.documento = request.form.get("documento", "").strip()[:40]
     cfg.telefone = request.form.get("telefone", "").strip()[:40]
@@ -102,6 +109,7 @@ def salvar():
 
 
 @admin_bp.route("/popular-exemplos", methods=["POST"])
+@admin_requerido
 def popular_exemplos():
     criados = 0
     for codigo, nome, categoria, custo, venda, estoque, minimo, unidade in EXEMPLOS_DIVERSOS:
@@ -157,6 +165,7 @@ def alternar_preferencia():
 
 
 @admin_bp.route("/backup-banco")
+@admin_requerido
 def backup_banco():
     caminho = os.path.join(os.path.abspath(os.path.dirname(os.path.dirname(__file__))), "database.db")
     if not os.path.exists(caminho):

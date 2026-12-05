@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Etiquetas de Preço{% endblock %}
+{% block cabecalho %}Etiquetas de Preço{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Selecione os produtos e imprima etiquetas para gôndola ou embalagem</p>{% endblock %}
+
+{% block acoes_topbar %}
+<a href="{{ url_for('produtos.listar') }}" class="btn btn-ghost">Voltar aos produtos</a>
+<button type="button" class="btn btn-primary" onclick="window.print()">
+  {{ svg_icon('printer', 'icon') }}
+  Imprimir etiquetas
+</button>
+{% endblock %}
+
+{% block conteudo %}
+
+<form method="get" class="filter-bar no-print">
+  <div class="form-field">
+    <label for="etq-cat">Filtrar por categoria</label>
+    <select id="etq-cat" name="categoria" class="input" onchange="this.form.submit()">
+      <option value="">Todas as categorias</option>
+      {% for cat in categorias %}
+      <option value="{{ cat }}" {{ 'selected' if cat == categoria_selecionada }}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</form>
+
+{% if produtos %}
+<div class="label-sheet">
+  {% for p in produtos %}
+  <div class="price-tag">
+    <span class="price-tag__store">{{ nome_loja }}</span>
+    <strong class="price-tag__name">{{ p.nome }}</strong>
+    <div class="price-tag__bottom">
+      <span class="price-tag__code">{{ p.codigo }} · {{ p.unidade }}</span>
+      <span class="price-tag__price">{{ p.preco_venda | moeda }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <div class="table-empty"><strong>Nenhum produto ativo encontrado para imprimir.</strong></div>
+</div>
+{% endif %}
+
+{% endblock %}

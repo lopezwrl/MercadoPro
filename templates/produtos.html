@@ -5,6 +5,10 @@
 {% block subcabecalho %}<p class="subtitulo">{{ produtos | length }} produto(s) encontrado(s)</p>{% endblock %}
 
 {% block acoes_topbar %}
+<a href="{{ url_for('produtos.etiquetas') }}" class="btn btn-ghost">
+  {{ svg_icon('printer', 'icon') }}
+  Etiquetas
+</a>
 <a href="{{ url_for('produtos.exportar_csv') }}" class="btn btn-ghost">
   {{ svg_icon('download', 'icon') }}
   Exportar CSV

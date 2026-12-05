@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Relatórios{% endblock %}
+{% block cabecalho %}Relatórios Gerenciais{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Faturamento, taxas, lucro líquido, curva ABC e produtos sem giro</p>{% endblock %}
+
+{% block conteudo %}
+
+<form method="get" class="filter-bar">
+  <div class="form-field">
+    <label for="rel-periodo">Período rápido</label>
+    <select id="rel-periodo" name="periodo" class="input" onchange="this.form.submit()">
+      <option value="hoje" {{ 'selected' if periodo == 'hoje' }}>Hoje</option>
+      <option value="7d" {{ 'selected' if periodo == '7d' }}>Últimos 7 dias</option>
+      <option value="30d" {{ 'selected' if periodo == '30d' }}>Últimos 30 dias</option>
+      {% if periodo == 'custom' %}<option value="custom" selected>Personalizado</option>{% endif %}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="rel-inicio">De</label>
+    <input type="date" id="rel-inicio" name="inicio" class="input" value="{{ inicio }}">
+  </div>
+  <div class="form-field">
+    <label for="rel-fim">Até</label>
+    <input type="date" id="rel-fim" name="fim" class="input" value="{{ fim }}">
+  </div>
+  <button type="submit" class="btn btn-secondary">Aplicar datas</button>
+</form>
+
+<section class="metrics-strip">
+  <div class="metric-cell">
+    <span class="metric-cell__label">Faturamento bruto</span>
+    <span class="metric-cell__value">{{ faturamento | moeda }}</span>
+    <span class="metric-cell__sub">{{ qtd_vendas }} venda(s) · Desc.: {{ descontos | moeda }}</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Custo dos produtos</span>
+    <span class="metric-cell__value">{{ custo_mercadorias | moeda }}</span>
+    <span class="metric-cell__sub">Base preço de custo</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Taxas de cartão</span>
+    <span class="metric-cell__value">{{ taxas | moeda }}</span>
+    <span class="metric-cell__sub">Débito e crédito</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Lucro líquido estimado</span>
+    <span class="metric-cell__value {{ 'text-success' if lucro_liquido >= 0 else 'text-danger' }}">{{ lucro_liquido | moeda }}</span>
+    <span class="metric-cell__sub">Após custo e taxas</span>
+  </div>
+</section>
+
+<div class="panel-grid">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Curva ABC — Produtos mais vendidos</h2>
+    </div>
+    <div class="panel__body">
+      {% if curva_abc %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="col-center">Qtd</th>
+              <th class="col-right">Receita</th>
+              <th class="col-right">%</th>
+              <th class="col-center">Classe</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in curva_abc %}
+            <tr>
+              <td class="cell-primary">{{ r.nome }}</td>
+              <td class="col-center col-num">{{ r.qtd }}</td>
+              <td class="col-right col-num">{{ r.receita | moeda }}</td>
+              <td class="col-right col-num">{{ r.percentual }}%</td>
+              <td class="col-center">
+                <span class="badge {{ 'badge-success' if r.classe == 'A' else ('badge-warning' if r.classe == 'B' else 'badge-muted') }}">
+                  {{ r.classe }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="table-empty"><strong>Sem vendas no período selecionado.</strong></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Produtos parados (sem venda no período)</h2>
+    </div>
+    <div class="panel__body">
+      {% if produtos_parados %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="col-right">Estoque</th>
+              <th class="col-right">Preço</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in produtos_parados %}
+            <tr>
+              <td class="cell-primary">{{ p.nome }}</td>
+              <td class="col-right col-num">{{ p.estoque }} {{ p.unidade }}</td>
+              <td class="col-right col-num">{{ p.preco_venda | moeda }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="table-empty"><strong>Todos os itens com estoque tiveram giro.</strong></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

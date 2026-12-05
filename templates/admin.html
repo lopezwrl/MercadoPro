@@ -5,6 +5,7 @@
 {% block subcabecalho %}<p class="subtitulo">Personalize cores, identidade, catálogo, regras e backup do sistema</p>{% endblock %}
 
 {% block acoes_topbar %}
+<a href="{{ url_for('auth.listar_usuarios') }}" class="btn btn-ghost btn-sm">Gerenciar usuários / PIN</a>
 <a href="{{ url_for('admin.backup_banco') }}" class="btn btn-ghost btn-sm">
   {{ svg_icon('download', 'icon') }}
   Backup (.db)
@@ -138,6 +139,33 @@
         <div>
           <strong>Permitir venda com estoque zerado</strong>
           <span>Libera o lançamento no PDV para produtos sob encomenda ou antes da contagem física.</span>
+        </div>
+      </label>
+
+      <div class="form-grid mt-16">
+        <div class="form-field">
+          <label for="admin-taxa-debito">Taxa média Débito (%)</label>
+          <input type="text" id="admin-taxa-debito" name="taxa_debito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_debito or 0)|float)|replace('.', ',') }}">
+        </div>
+        <div class="form-field">
+          <label for="admin-taxa-credito">Taxa média Crédito (%)</label>
+          <input type="text" id="admin-taxa-credito" name="taxa_credito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_credito or 0)|float)|replace('.', ',') }}">
+        </div>
+      </div>
+
+      <label class="switch-card mt-16" for="admin-bipagem">
+        <input type="checkbox" id="admin-bipagem" name="bipagem_automatica" {{ 'checked' if cfg.bipagem_automatica }}>
+        <div>
+          <strong>Bipagem automática no PDV</strong>
+          <span>Ao ler um código de barras exato com Enter, adiciona 1 unidade direto ao carrinho.</span>
+        </div>
+      </label>
+
+      <label class="switch-card mt-16" for="admin-exigir-login">
+        <input type="checkbox" id="admin-exigir-login" name="exigir_login" {{ 'checked' if cfg.exigir_login }}>
+        <div>
+          <strong>Exigir login por PIN ao acessar o sistema</strong>
+          <span>Separa permissões de Operador de Caixa e Administrador.</span>
         </div>
       </label>
     </div>

@@ -41,9 +41,20 @@
       <div class="caixa-linha"><span>(-) Saídas</span><strong>-{{ caixa.total_saidas | moeda }}</strong></div>
       <div class="caixa-linha is-total"><span>Saldo atual em gaveta</span><strong>{{ caixa.saldo_atual | moeda }}</strong></div>
 
-      <form method="post" action="{{ url_for('caixa.fechar') }}"
-            onsubmit="return confirm('Confirma o fechamento do caixa? O saldo final será registrado como {{ caixa.saldo_atual | moeda }}.');">
-        <button type="submit" class="btn btn-danger btn-block mt-16">Fechar caixa</button>
+      <form method="post" action="{{ url_for('caixa.fechar') }}" class="mt-16"
+            onsubmit="return confirm('Confirma o fechamento do caixa com a conferência informada?');">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="saldo_contado">Valor contado na gaveta (R$)</label>
+            <input class="input input-num" type="text" id="saldo_contado" name="saldo_contado"
+                   value="{{ '%.2f'|format(caixa.saldo_atual|float)|replace('.', ',') }}" required>
+          </div>
+          <div class="form-field">
+            <label for="obs_fechamento">Observação do fechamento</label>
+            <input class="input" type="text" id="obs_fechamento" name="observacao_fechamento" placeholder="Opcional">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-danger btn-block mt-16">Fechar e conferir caixa</button>
       </form>
     </div>
   </div>
@@ -134,17 +145,23 @@
           <tr>
             <th>Abertura</th>
             <th>Fechamento</th>
-            <th class="col-right">Saldo inicial</th>
-            <th class="col-right">Saldo final</th>
+            <th class="col-right">Inicial</th>
+            <th class="col-right">Esperado</th>
+            <th class="col-right">Contado</th>
+            <th class="col-right">Diferença</th>
           </tr>
         </thead>
         <tbody>
           {% for c in ultimos_caixas %}
           <tr>
-            <td>{{ c.data_abertura.strftime("%d/%m/%Y %H:%M") }}</td>
-            <td>{{ c.data_fechamento.strftime("%d/%m/%Y %H:%M") }}</td>
+            <td class="col-num">{{ c.data_abertura.strftime("%d/%m/%Y %H:%M") }}</td>
+            <td class="col-num">{{ c.data_fechamento.strftime("%d/%m/%Y %H:%M") }}</td>
             <td class="col-num col-right">{{ c.saldo_inicial | moeda }}</td>
-            <td class="col-num col-right cell-primary">{{ c.saldo_final | moeda }}</td>
+            <td class="col-num col-right">{{ c.saldo_final | moeda }}</td>
+            <td class="col-num col-right">{{ (c.saldo_contado if c.saldo_contado is not none else c.saldo_final) | moeda }}</td>
+            <td class="col-num col-right {{ 'text-danger' if c.diferenca and c.diferenca < 0 else ('text-success' if c.diferenca and c.diferenca > 0 else 'text-muted') }}">
+              {{ (c.diferenca or 0) | moeda }}
+            </td>
           </tr>
           {% endfor %}
         </tbody>

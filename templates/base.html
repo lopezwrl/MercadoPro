@@ -44,6 +44,10 @@
         {{ svg_icon('box', 'icon') }}
         <span>Produtos</span>
       </a>
+      <a href="{{ url_for('clientes.listar') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('clientes.') }}">
+        {{ svg_icon('users', 'icon') }}
+        <span>Clientes</span>
+      </a>
       <a href="{{ url_for('vendas.listar') }}" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
         {{ svg_icon('receipt', 'icon') }}
         <span>Vendas</span>
@@ -52,13 +56,33 @@
         {{ svg_icon('drawer', 'icon') }}
         <span>Caixa</span>
       </a>
+      {% if usuario_atual and usuario_atual.eh_admin %}
+      <a href="{{ url_for('compras.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('compras.') }}">
+        {{ svg_icon('truck', 'icon') }}
+        <span>Compras</span>
+      </a>
+      <a href="{{ url_for('relatorios.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('relatorios.') }}">
+        {{ svg_icon('chart', 'icon') }}
+        <span>Relatórios</span>
+      </a>
+      <a href="{{ url_for('auth.listar_usuarios') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('auth.') }}">
+        {{ svg_icon('user', 'icon') }}
+        <span>Usuários</span>
+      </a>
       <a href="{{ url_for('admin.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
         {{ svg_icon('settings', 'icon') }}
         <span>Admin</span>
       </a>
+      {% endif %}
     </nav>
 
     <div class="rail__footer">
+      {% if usuario_atual %}
+      <div class="user-chip">
+        <span>{{ usuario_atual.nome }}</span>
+        <a href="{{ url_for('auth.logout') }}" class="user-chip__logout">Trocar</a>
+      </div>
+      {% endif %}
       <a href="{{ url_for('caixa.index') }}" class="register-pill {{ 'is-open' if caixa_global else 'is-closed' }}">
         <span class="register-pill__dot"></span>
         <span>{{ "Caixa aberto" if caixa_global else "Caixa fechado" }}</span>

@@ -1,54 +1,56 @@
 /**
  * pdv.js
- * Lógica da tela de ponto de venda: busca de produtos, carrinho, cálculo de
- * totais/troco no navegador (para feedback instantâneo) e finalização da
- * venda. O SERVIDOR SEMPRE recalcula tudo antes de gravar — este arquivo
- * cuida apenas da experiência do operador.
+ * Ponto de Venda: busca, bipagem contínua por código, catálogo rápido por categoria,
+ * pagamento simples ou misto, fiado com cliente, cálculo de troco e cupom/WhatsApp.
  */
-
 (function () {
   "use strict";
 
   const formatarMoeda = window.Loja.formatarMoeda;
   const debounce = window.Loja.debounce;
 
-  // ------------------------------------------------------------------
-  // Estado em memória do carrinho atual
-  // ------------------------------------------------------------------
   const pdvApp = document.getElementById("pdv-app");
-  const permitirSemEstoque = pdvApp ? pdvApp.dataset.semEstoque === "true" : false;
-  const lojaMeta = pdvApp
-    ? {
-        nome: pdvApp.dataset.lojaNome || "Loja",
-        doc: pdvApp.dataset.lojaDoc || "",
-        tel: pdvApp.dataset.lojaTel || "",
-        end: pdvApp.dataset.lojaEnd || "",
-        msg: pdvApp.dataset.lojaMsg || "Obrigado pela preferência!",
-      }
-    : { nome: "Loja", doc: "", tel: "", end: "", msg: "Obrigado pela preferência!" };
+  if (!pdvApp) return;
+
+  const permitirSemEstoque = pdvApp.dataset.semEstoque === "true";
+  const bipagemAutomatica = pdvApp.dataset.bipagem === "true";
+  const lojaMeta = {
+    nome: pdvApp.dataset.lojaNome || "Loja",
+    doc: pdvApp.dataset.lojaDoc || "",
+    tel: pdvApp.dataset.lojaTel || "",
+    end: pdvApp.dataset.lojaEnd || "",
+    msg: pdvApp.dataset.lojaMsg || "Obrigado pela preferência.",
+  };
 
   const carrinho = [];
   const primeiroPgto = document.querySelector(".payment-method.is-active");
   let formaPagamento = primeiroPgto ? primeiroPgto.getAttribute("data-forma") : "dinheiro";
+  let modoMisto = false;
   let indiceSelecionadoBusca = -1;
   let resultadosBusca = [];
 
-  // ------------------------------------------------------------------
-  // Elementos
-  // ------------------------------------------------------------------
   const campoBusca = document.getElementById("campo-busca-produto");
   const listaResultados = document.getElementById("resultados-busca");
   const listaCarrinhoEl = document.getElementById("lista-carrinho");
   const carrinhoVazioEl = document.getElementById("carrinho-vazio");
   const contadorItensEl = document.getElementById("contador-itens");
+  const selectCliente = document.getElementById("pdv-cliente");
 
   const campoDesconto = document.getElementById("campo-desconto");
   const elSubtotal = document.getElementById("valor-subtotal");
   const elTotal = document.getElementById("valor-total-destaque");
 
   const botoesPagamento = document.querySelectorAll(".payment-method");
+  const blocoSimples = document.getElementById("bloco-pgto-simples");
   const blocoDinheiro = document.getElementById("bloco-dinheiro");
   const campoRecebido = document.getElementById("campo-valor-recebido");
+  const btnToggleMisto = document.getElementById("btn-toggle-misto");
+  const blocoMisto = document.getElementById("bloco-pgto-misto");
+  const mistoForma1 = document.getElementById("misto-forma-1");
+  const mistoValor1 = document.getElementById("misto-valor-1");
+  const mistoForma2 = document.getElementById("misto-forma-2");
+  const mistoValor2 = document.getElementById("misto-valor-2");
+
   const trocoBox = document.getElementById("troco-box");
   const trocoLabel = document.getElementById("troco-label");
   const trocoValor = document.getElementById("troco-valor");
@@ -58,12 +60,17 @@
   const reciboConteudo = document.getElementById("recibo-conteudo");
   const btnNovaVenda = document.getElementById("btn-nova-venda");
   const btnImprimirRecibo = document.getElementById("btn-imprimir-recibo");
+  const btnWhatsapp = document.getElementById("btn-whatsapp-recibo");
   const gradeTiles = document.getElementById("pdv-tiles");
   const abasCategoria = document.querySelectorAll(".pdv-cat-tab");
 
-  if (!campoBusca) return; // Segurança: script só roda na página do PDV.
   if (blocoDinheiro) {
     blocoDinheiro.style.display = formaPagamento === "dinheiro" ? "block" : "none";
+  }
+
+  function parseNumero(str) {
+    const val = parseFloat(String(str || "0").replace(",", "."));
+    return isNaN(val) ? 0 : val;
   }
 
   // ------------------------------------------------------------------
@@ -116,18 +123,30 @@
   carregarGradeRapida("");
 
   // ------------------------------------------------------------------
-  // Busca de produtos
+  // Busca e bipagem contínua
   // ------------------------------------------------------------------
-  async function buscarProdutos(termo) {
+  async function buscarProdutos(termo, tentarBipagem = false) {
     if (!termo || termo.trim().length === 0) {
       esconderResultados();
       return;
     }
     try {
-      const resposta = await fetch(`/produtos/api/buscar?q=${encodeURIComponent(termo)}`);
+      const resposta = await fetch(`/produtos/api/buscar?q=${encodeURIComponent(termo.trim())}`);
       const dados = await resposta.json();
       resultadosBusca = dados;
       indiceSelecionadoBusca = -1;
+
+      if (tentarBipagem && bipagemAutomatica) {
+        const exato = dados.find((p) => p.codigo.toLowerCase() === termo.trim().toLowerCase());
+        if (exato && (permitirSemEstoque || exato.estoque > 0)) {
+          adicionarAoCarrinho(exato);
+          campoBusca.value = "";
+          esconderResultados();
+          campoBusca.focus();
+          return;
+        }
+      }
+
       renderizarResultados(dados);
     } catch (erro) {
       console.error("Erro ao buscar produtos:", erro);
@@ -157,12 +176,8 @@
       .join("");
 
     listaResultados.classList.add("is-open");
-
     listaResultados.querySelectorAll(".pdv-result-item").forEach((el) => {
-      el.addEventListener("click", () => {
-        const indice = Number(el.getAttribute("data-indice"));
-        selecionarProdutoDaBusca(indice);
-      });
+      el.addEventListener("click", () => selecionarProdutoDaBusca(Number(el.getAttribute("data-indice"))));
     });
   }
 
@@ -182,7 +197,7 @@
     campoBusca.focus();
   }
 
-  campoBusca.addEventListener("input", debounce((e) => buscarProdutos(e.target.value), 220));
+  campoBusca.addEventListener("input", debounce((e) => buscarProdutos(e.target.value, false), 180));
 
   campoBusca.addEventListener("keydown", (evento) => {
     const itens = listaResultados.querySelectorAll(".pdv-result-item:not(:disabled)");
@@ -196,9 +211,10 @@
       destacarItemBusca(itens);
     } else if (evento.key === "Enter") {
       evento.preventDefault();
-      if (itens.length > 0) {
-        const alvo = indiceSelecionadoBusca >= 0 ? itens[indiceSelecionadoBusca] : itens[0];
-        if (alvo) selecionarProdutoDaBusca(Number(alvo.getAttribute("data-indice")));
+      if (itens.length > 0 && indiceSelecionadoBusca >= 0) {
+        selecionarProdutoDaBusca(Number(itens[indiceSelecionadoBusca].getAttribute("data-indice")));
+      } else if (campoBusca.value.trim()) {
+        buscarProdutos(campoBusca.value, true);
       }
     } else if (evento.key === "Escape") {
       esconderResultados();
@@ -245,35 +261,35 @@
   function alterarQuantidade(produtoId, delta) {
     const item = carrinho.find((i) => i.produto_id === produtoId);
     if (!item) return;
-    const novaQuantidade = item.quantidade + delta;
-    if (novaQuantidade <= 0) {
+    const nova = item.quantidade + delta;
+    if (nova <= 0) {
       removerDoCarrinho(produtoId);
       return;
     }
-    if (!permitirSemEstoque && novaQuantidade > item.estoque_disponivel) {
+    if (!permitirSemEstoque && nova > item.estoque_disponivel) {
       alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
       return;
     }
-    item.quantidade = novaQuantidade;
+    item.quantidade = nova;
     renderizarCarrinho();
   }
 
   function definirQuantidade(produtoId, valor) {
     const item = carrinho.find((i) => i.produto_id === produtoId);
     if (!item) return;
-    let quantidade = parseInt(valor, 10);
-    if (isNaN(quantidade) || quantidade <= 0) quantidade = 1;
-    if (!permitirSemEstoque && quantidade > item.estoque_disponivel) {
-      quantidade = item.estoque_disponivel;
+    let qtd = parseInt(valor, 10);
+    if (isNaN(qtd) || qtd <= 0) qtd = 1;
+    if (!permitirSemEstoque && qtd > item.estoque_disponivel) {
+      qtd = item.estoque_disponivel;
       alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
     }
-    item.quantidade = quantidade;
+    item.quantidade = qtd;
     renderizarCarrinho();
   }
 
   function removerDoCarrinho(produtoId) {
-    const indice = carrinho.findIndex((i) => i.produto_id === produtoId);
-    if (indice >= 0) carrinho.splice(indice, 1);
+    const idx = carrinho.findIndex((i) => i.produto_id === produtoId);
+    if (idx >= 0) carrinho.splice(idx, 1);
     renderizarCarrinho();
   }
 
@@ -299,71 +315,83 @@
           <div class="cart-item__preco">${formatarMoeda(item.preco_unitario)}</div>
           <div class="cart-item__subtotal">${formatarMoeda(item.preco_unitario * item.quantidade)}</div>
           <button type="button" class="cart-item__remove" data-acao="remover" aria-label="Remover ${escapeHtml(item.nome)}">&times;</button>
-        </div>
-      `
+        </div>`
         )
         .join("");
 
       listaCarrinhoEl.querySelectorAll(".cart-item").forEach((linha) => {
-        const produtoId = Number(linha.getAttribute("data-produto-id"));
-        linha.querySelector('[data-acao="menos"]').addEventListener("click", () => alterarQuantidade(produtoId, -1));
-        linha.querySelector('[data-acao="mais"]').addEventListener("click", () => alterarQuantidade(produtoId, 1));
-        linha.querySelector('[data-acao="remover"]').addEventListener("click", () => removerDoCarrinho(produtoId));
-        const inputQtd = linha.querySelector('[data-acao="definir"]');
-        inputQtd.addEventListener("change", (e) => definirQuantidade(produtoId, e.target.value));
+        const pid = Number(linha.getAttribute("data-produto-id"));
+        linha.querySelector('[data-acao="menos"]').addEventListener("click", () => alterarQuantidade(pid, -1));
+        linha.querySelector('[data-acao="mais"]').addEventListener("click", () => alterarQuantidade(pid, 1));
+        linha.querySelector('[data-acao="remover"]').addEventListener("click", () => removerDoCarrinho(pid));
+        linha.querySelector('[data-acao="definir"]').addEventListener("change", (e) => definirQuantidade(pid, e.target.value));
       });
     }
 
-    contadorItensEl.textContent = carrinho.reduce((soma, i) => soma + i.quantidade, 0);
+    contadorItensEl.textContent = carrinho.reduce((s, i) => s + i.quantidade, 0);
     atualizarTotais();
   }
 
   // ------------------------------------------------------------------
-  // Totais e troco (recalculados no servidor antes de gravar a venda)
+  // Totais, pagamento simples/misto e troco
   // ------------------------------------------------------------------
   function obterSubtotal() {
-    return carrinho.reduce((soma, item) => soma + item.preco_unitario * item.quantidade, 0);
+    return carrinho.reduce((s, item) => s + item.preco_unitario * item.quantidade, 0);
   }
-
   function obterDesconto() {
-    const valor = parseFloat((campoDesconto.value || "0").replace(",", "."));
-    return isNaN(valor) || valor < 0 ? 0 : valor;
+    const v = parseNumero(campoDesconto.value);
+    return v < 0 ? 0 : v;
   }
-
   function obterTotal() {
-    const total = obterSubtotal() - obterDesconto();
-    return total > 0 ? total : 0;
+    return Math.max(0, obterSubtotal() - obterDesconto());
   }
 
   function atualizarTotais() {
-    const subtotal = obterSubtotal();
-    elSubtotal.textContent = formatarMoeda(subtotal);
+    elSubtotal.textContent = formatarMoeda(obterSubtotal());
     elTotal.textContent = formatarMoeda(obterTotal());
     atualizarTroco();
     atualizarEstadoBotaoFinalizar();
   }
 
   campoDesconto.addEventListener("input", atualizarTotais);
+  selectCliente.addEventListener("change", atualizarEstadoBotaoFinalizar);
 
   function atualizarTroco() {
     const total = obterTotal();
 
+    if (modoMisto) {
+      const v1 = parseNumero(mistoValor1.value);
+      const v2 = parseNumero(mistoValor2.value);
+      const soma = v1 + v2;
+      if (soma < total) {
+        trocoBox.classList.add("is-erro");
+        trocoBox.classList.remove("is-ok");
+        trocoLabel.textContent = "Falta informar";
+        trocoValor.textContent = formatarMoeda(total - soma);
+      } else {
+        trocoBox.classList.add("is-ok");
+        trocoBox.classList.remove("is-erro");
+        trocoLabel.textContent = soma > total ? "Troco (dinheiro)" : "Pagamento completo";
+        trocoValor.textContent = formatarMoeda(soma - total);
+      }
+      return;
+    }
+
     if (formaPagamento !== "dinheiro") {
       trocoBox.classList.remove("is-erro");
       trocoBox.classList.add("is-ok");
-      trocoLabel.textContent = "Pagamento sem troco";
+      trocoLabel.textContent = formaPagamento === "fiado" ? "Lançar no Fiado" : "Pagamento exato";
       trocoValor.textContent = formatarMoeda(total);
       return;
     }
 
-    const recebido = parseFloat((campoRecebido.value || "0").replace(",", "."));
-    if (isNaN(recebido) || campoRecebido.value.trim() === "") {
+    const recebido = parseNumero(campoRecebido.value);
+    if (!campoRecebido.value.trim()) {
       trocoBox.classList.remove("is-ok", "is-erro");
       trocoLabel.textContent = "Troco";
       trocoValor.textContent = formatarMoeda(0);
       return;
     }
-
     if (recebido < total) {
       trocoBox.classList.add("is-erro");
       trocoBox.classList.remove("is-ok");
@@ -382,9 +410,38 @@
     atualizarEstadoBotaoFinalizar();
   });
 
-  // ------------------------------------------------------------------
-  // Forma de pagamento
-  // ------------------------------------------------------------------
+  if (mistoValor1) {
+    mistoValor1.addEventListener("input", () => {
+      const restante = Math.max(0, obterTotal() - parseNumero(mistoValor1.value));
+      mistoValor2.value = restante.toFixed(2).replace(".", ",");
+      atualizarTroco();
+      atualizarEstadoBotaoFinalizar();
+    });
+    mistoValor2.addEventListener("input", () => {
+      atualizarTroco();
+      atualizarEstadoBotaoFinalizar();
+    });
+    mistoForma1.addEventListener("change", atualizarEstadoBotaoFinalizar);
+    mistoForma2.addEventListener("change", atualizarEstadoBotaoFinalizar);
+  }
+
+  if (btnToggleMisto) {
+    btnToggleMisto.addEventListener("click", () => {
+      modoMisto = !modoMisto;
+      btnToggleMisto.setAttribute("aria-pressed", modoMisto ? "true" : "false");
+      btnToggleMisto.classList.toggle("is-on", modoMisto);
+      blocoSimples.style.display = modoMisto ? "none" : "block";
+      blocoMisto.style.display = modoMisto ? "block" : "none";
+      if (modoMisto && !mistoValor1.value) {
+        const metade = (obterTotal() / 2);
+        mistoValor1.value = metade.toFixed(2).replace(".", ",");
+        mistoValor2.value = Math.max(0, obterTotal() - metade).toFixed(2).replace(".", ",");
+      }
+      atualizarTroco();
+      atualizarEstadoBotaoFinalizar();
+    });
+  }
+
   botoesPagamento.forEach((botao) => {
     botao.addEventListener("click", () => {
       botoesPagamento.forEach((b) => {
@@ -411,16 +468,26 @@
   });
 
   function atualizarEstadoBotaoFinalizar() {
-    let habilitado = carrinho.length > 0;
-    if (habilitado && formaPagamento === "dinheiro") {
-      const recebido = parseFloat((campoRecebido.value || "0").replace(",", "."));
-      habilitado = !isNaN(recebido) && recebido >= obterTotal();
+    let ok = carrinho.length > 0;
+    const total = obterTotal();
+    const temCliente = Boolean(selectCliente && selectCliente.value);
+
+    if (ok && modoMisto) {
+      const v1 = parseNumero(mistoValor1.value);
+      const v2 = parseNumero(mistoValor2.value);
+      const usaFiado = mistoForma1.value === "fiado" || mistoForma2.value === "fiado";
+      ok = v1 > 0 && v2 > 0 && (v1 + v2) + 0.001 >= total && (!usaFiado || temCliente);
+    } else if (ok && formaPagamento === "dinheiro") {
+      ok = campoRecebido.value.trim() !== "" && parseNumero(campoRecebido.value) + 0.001 >= total;
+    } else if (ok && formaPagamento === "fiado") {
+      ok = temCliente;
     }
-    btnFinalizar.disabled = !habilitado;
+
+    btnFinalizar.disabled = !ok;
   }
 
   // ------------------------------------------------------------------
-  // Finalizar venda
+  // Finalizar venda e recibo + WhatsApp
   // ------------------------------------------------------------------
   async function finalizarVenda() {
     if (btnFinalizar.disabled || carrinho.length === 0) return;
@@ -431,8 +498,15 @@
     const payload = {
       itens: carrinho.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade })),
       desconto: obterDesconto(),
-      forma_pagamento: formaPagamento,
-      valor_recebido: formaPagamento === "dinheiro" ? parseFloat((campoRecebido.value || "0").replace(",", ".")) : null,
+      cliente_id: selectCliente && selectCliente.value ? Number(selectCliente.value) : null,
+      forma_pagamento: modoMisto ? "misto" : formaPagamento,
+      valor_recebido: !modoMisto && formaPagamento === "dinheiro" ? parseNumero(campoRecebido.value) : null,
+      pagamentos: modoMisto
+        ? [
+            { forma: mistoForma1.value, valor: parseNumero(mistoValor1.value) },
+            { forma: mistoForma2.value, valor: parseNumero(mistoValor2.value) },
+          ]
+        : [],
     };
 
     try {
@@ -454,7 +528,7 @@
       resetarVenda();
     } catch (erro) {
       console.error(erro);
-      alert("Erro de comunicação com o servidor. Tente novamente.");
+      alert("Erro de comunicação com o servidor.");
       btnFinalizar.textContent = "Finalizar venda (F4)";
       atualizarEstadoBotaoFinalizar();
     }
@@ -471,26 +545,29 @@
       )
       .join("");
 
+    const linhasPgto = (venda.pagamentos || [])
+      .map(
+        (p) => `<div class="receipt__row"><span>${nomeFormaPagamento(p.forma)}</span><span>${formatarMoeda(p.valor)}</span></div>`
+      )
+      .join("");
+
     const linhaTroco =
-      venda.forma_pagamento === "dinheiro"
+      venda.troco && venda.troco > 0
         ? `<div class="receipt__row"><span>Valor recebido</span><span>${formatarMoeda(venda.valor_recebido)}</span></div>
            <div class="receipt__row"><span>Troco</span><span>${formatarMoeda(venda.troco)}</span></div>`
         : "";
 
-    const cabecalhoLoja = `
-      <div class="receipt__header">
-        <strong>${escapeHtml(lojaMeta.nome)}</strong>
-        ${lojaMeta.doc ? `<div>Doc: ${escapeHtml(lojaMeta.doc)}</div>` : ""}
-        ${lojaMeta.end ? `<div>${escapeHtml(lojaMeta.end)}</div>` : ""}
-        ${lojaMeta.tel ? `<div>Tel: ${escapeHtml(lojaMeta.tel)}</div>` : ""}
-      </div>
-    `;
-
     reciboConteudo.innerHTML = `
       <div class="receipt">
-        ${cabecalhoLoja}
+        <div class="receipt__header">
+          <strong>${escapeHtml(lojaMeta.nome)}</strong>
+          ${lojaMeta.doc ? `<div>Doc: ${escapeHtml(lojaMeta.doc)}</div>` : ""}
+          ${lojaMeta.end ? `<div>${escapeHtml(lojaMeta.end)}</div>` : ""}
+          ${lojaMeta.tel ? `<div>Tel: ${escapeHtml(lojaMeta.tel)}</div>` : ""}
+        </div>
         <div class="receipt__divider"></div>
         <div class="receipt__row"><strong>Venda ${venda.numero}</strong><span>${venda.data_hora}</span></div>
+        ${venda.cliente_nome ? `<div class="receipt__row"><span>Cliente</span><span>${escapeHtml(venda.cliente_nome)}</span></div>` : ""}
         <div class="receipt__divider"></div>
         ${linhasItens}
         <div class="receipt__divider"></div>
@@ -498,44 +575,58 @@
         <div class="receipt__row"><span>Desconto</span><span>-${formatarMoeda(venda.desconto)}</span></div>
         <div class="receipt__row receipt__total"><span>Total</span><span>${formatarMoeda(venda.total)}</span></div>
         <div class="receipt__divider"></div>
-        <div class="receipt__row"><span>Pagamento</span><span>${nomeFormaPagamento(venda.forma_pagamento)}</span></div>
+        ${linhasPgto}
         ${linhaTroco}
         <div class="receipt__footer">${escapeHtml(lojaMeta.msg)}</div>
       </div>
     `;
+
+    if (btnWhatsapp) {
+      const itensTxt = venda.itens.map((i) => `- ${i.quantidade}x ${i.nome_produto}: ${formatarMoeda(i.subtotal)}`).join("\n");
+      const msg = `*${lojaMeta.nome}*\nComprovante ${venda.numero} (${venda.data_hora})\n\n${itensTxt}\n\n*Total: ${formatarMoeda(venda.total)}*\n${lojaMeta.msg}`;
+      const fone = (venda.cliente_telefone || "").replace(/\D/g, "");
+      const prefixo = fone ? `https://wa.me/55${fone}` : "https://wa.me/";
+      btnWhatsapp.href = `${prefixo}?text=${encodeURIComponent(msg)}`;
+    }
+
     modalRecibo.classList.add("is-open");
   }
 
-  if (btnImprimirRecibo) {
-    btnImprimirRecibo.addEventListener("click", () => window.print());
-  }
-
   function nomeFormaPagamento(forma) {
-    return { dinheiro: "Dinheiro", pix: "Pix", debito: "Cartão de débito", credito: "Cartão de crédito" }[forma] || forma;
+    return {
+      dinheiro: "Dinheiro",
+      pix: "Pix",
+      debito: "Débito",
+      credito: "Crédito",
+      fiado: "Fiado / Prazo",
+      misto: "Misto",
+    }[forma] || forma;
   }
 
   function resetarVenda() {
     carrinho.length = 0;
     campoDesconto.value = "0";
     campoRecebido.value = "";
+    if (mistoValor1) mistoValor1.value = "";
+    if (mistoValor2) mistoValor2.value = "";
+    if (selectCliente) selectCliente.value = "";
     renderizarCarrinho();
     btnFinalizar.textContent = "Finalizar venda (F4)";
     const abaAtiva = document.querySelector(".pdv-cat-tab.is-active");
     carregarGradeRapida(abaAtiva ? abaAtiva.getAttribute("data-categoria") || "" : "");
   }
 
+  if (btnImprimirRecibo) {
+    btnImprimirRecibo.addEventListener("click", () => window.print());
+  }
   btnFinalizar.addEventListener("click", finalizarVenda);
   btnNovaVenda.addEventListener("click", () => {
     modalRecibo.classList.remove("is-open");
     campoBusca.focus();
   });
 
-  // ------------------------------------------------------------------
-  // Atalhos de teclado globais
-  // ------------------------------------------------------------------
   document.addEventListener("keydown", (evento) => {
     const dentroDeCampo = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
-
     if (evento.key === "F2") {
       evento.preventDefault();
       campoBusca.focus();
@@ -554,7 +645,6 @@
     return div.innerHTML;
   }
 
-  // Estado inicial
   renderizarCarrinho();
   campoBusca.focus();
 })();

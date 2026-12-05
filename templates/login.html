@@ -1,0 +1,93 @@
+{% from "_icons.html" import svg_icon %}
+<!DOCTYPE html>
+<html
+  lang="pt-BR"
+  data-tema="{{ config_loja.tema_escuro }}"
+  data-acessivel="{{ 'true' if config_loja.modo_acessivel else 'false' }}"
+  style="--brand: {{ config_loja.cor_ativa }}; --brand-contrast: {{ config_loja.cor_contraste }};"
+>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrar — {{ nome_loja }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<main class="login-screen">
+  <div class="login-card">
+    <div class="login-card__head">
+      <span class="rail__mark">{{ svg_icon(config_loja.icone_chave, 'icon') }}</span>
+      <div>
+        <h1>{{ nome_loja }}</h1>
+        <p class="text-muted">Identifique-se para acessar o sistema</p>
+      </div>
+    </div>
+
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+      {% if mensagens %}
+        <div class="flash-stack">
+          {% for categoria, msg in mensagens %}
+            <div class="alert alert--{{ categoria }}"><span>{{ msg }}</span></div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('auth.login') }}" class="login-form">
+      <div class="form-field">
+        <label for="login-usuario">Operador / Usuário</label>
+        <select id="login-usuario" name="login" class="input" required>
+          {% for u in usuarios %}
+          <option value="{{ u.login }}">{{ u.nome }} ({{ 'Admin' if u.eh_admin else 'Caixa' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="login-pin">PIN de acesso</label>
+        <input type="password" id="login-pin" name="pin" class="input input-num" inputmode="numeric" placeholder="Digite seu PIN" autofocus required>
+      </div>
+
+      <div class="pin-pad" aria-label="Teclado numérico rápido">
+        {% for n in ['1','2','3','4','5','6','7','8','9','C','0','OK'] %}
+          {% if n == 'C' %}
+          <button type="button" class="pin-pad__btn" data-pin-act="clear">Limpar</button>
+          {% elif n == 'OK' %}
+          <button type="submit" class="pin-pad__btn is-submit">Entrar</button>
+          {% else %}
+          <button type="button" class="pin-pad__btn" data-pin-digit="{{ n }}">{{ n }}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </form>
+
+    {% if mostrar_dica_padrao %}
+    <p class="login-hint">Acesso inicial padrão: <strong>admin</strong> (PIN <span class="col-num">1234</span>) ou <strong>caixa</strong> (PIN <span class="col-num">0000</span>). Altere em Usuários após entrar.</p>
+    {% endif %}
+  </div>
+</main>
+
+<script>
+  (function () {
+    const input = document.getElementById("login-pin");
+    document.querySelectorAll("[data-pin-digit]").forEach((b) => {
+      b.addEventListener("click", () => {
+        input.value += b.dataset.pinDigit;
+        input.focus();
+      });
+    });
+    const clearBtn = document.querySelector("[data-pin-act='clear']");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        input.value = "";
+        input.focus();
+      });
+    }
+  })();
+</script>
+</body>
+</html>

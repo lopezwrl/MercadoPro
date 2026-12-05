@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from decimal import Decimal
 
@@ -9,7 +10,7 @@ class Venda(db.Model):
 
     __tablename__ = "vendas"
 
-    FORMAS_PAGAMENTO = ("dinheiro", "pix", "debito", "credito")
+    FORMAS_PAGAMENTO = ("dinheiro", "pix", "debito", "credito", "fiado", "misto")
     STATUS = ("concluida", "cancelada")
 
     id = db.Column(db.Integer, primary_key=True)
@@ -20,12 +21,16 @@ class Venda(db.Model):
     total = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
 
     forma_pagamento = db.Column(db.String(20), nullable=False)
+    pagamentos_json = db.Column(db.Text, nullable=True, default="[]")
+    taxa_cartao = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     valor_recebido = db.Column(db.Numeric(10, 2), nullable=True)
     troco = db.Column(db.Numeric(10, 2), nullable=True, default=Decimal("0.00"))
 
     status = db.Column(db.String(20), nullable=False, default="concluida")
 
     caixa_id = db.Column(db.Integer, db.ForeignKey("caixas.id"), nullable=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("clientes.id"), nullable=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=True)
 
     data_hora = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
@@ -33,6 +38,18 @@ class Venda(db.Model):
         "ItemVenda", back_populates="venda", cascade="all, delete-orphan"
     )
     caixa = db.relationship("Caixa", back_populates="vendas")
+    cliente = db.relationship("Cliente")
+    usuario = db.relationship("Usuario")
+
+    @property
+    def pagamentos(self):
+        try:
+            lista = json.loads(self.pagamentos_json or "[]")
+            if lista:
+                return lista
+        except ValueError:
+            pass
+        return [{"forma": self.forma_pagamento, "valor": float(self.total)}]
 
     @property
     def quantidade_itens(self):
@@ -46,6 +63,11 @@ class Venda(db.Model):
             "desconto": float(self.desconto),
             "total": float(self.total),
             "forma_pagamento": self.forma_pagamento,
+            "pagamentos": self.pagamentos,
+            "taxa_cartao": float(self.taxa_cartao or 0),
+            "cliente_nome": self.cliente.nome if self.cliente else None,
+            "cliente_telefone": self.cliente.telefone if self.cliente else None,
+            "operador_nome": self.usuario.nome if self.usuario else None,
             "valor_recebido": float(self.valor_recebido) if self.valor_recebido is not None else None,
             "troco": float(self.troco) if self.troco is not None else None,
             "status": self.status,

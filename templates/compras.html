@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Compras & Fornecedores{% endblock %}
+{% block cabecalho %}Compras e Fornecedores{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Entrada de mercadoria em lote com atualização automática de estoque e custo</p>{% endblock %}
+
+{% block acoes_topbar %}
+<button type="button" class="btn btn-ghost" data-modal-open="modal-fornecedor">
+  {{ svg_icon('plus', 'icon') }}
+  Novo fornecedor
+</button>
+{% endblock %}
+
+{% block conteudo %}
+
+<div class="panel-grid">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Nova entrada de mercadoria (lote)</h2>
+    </div>
+    <div class="panel__body is-padded">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="cmp-fornecedor">Fornecedor</label>
+          <select id="cmp-fornecedor" class="input">
+            <option value="">Sem fornecedor vinculado</option>
+            {% for f in fornecedores %}
+            <option value="{{ f.id }}">{{ f.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="cmp-nota">Número da nota / pedido</label>
+          <input type="text" id="cmp-nota" class="input" placeholder="Ex.: NF 4520">
+        </div>
+      </div>
+
+      <div class="form-grid mt-16">
+        <div class="form-field">
+          <label for="cmp-produto">Produto</label>
+          <select id="cmp-produto" class="input">
+            {% for p in produtos %}
+            <option value="{{ p.id }}" data-custo="{{ '%.2f'|format(p.preco_custo|float) }}">{{ p.nome }} ({{ p.codigo }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field" style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
+          <div>
+            <label for="cmp-qtd">Qtd</label>
+            <input type="number" id="cmp-qtd" class="input input-num" min="1" value="1">
+          </div>
+          <div>
+            <label for="cmp-custo">Custo unit. (R$)</label>
+            <input type="text" id="cmp-custo" class="input input-num" value="0,00">
+          </div>
+          <button type="button" id="btn-add-item-lote" class="btn btn-secondary">Adicionar</button>
+        </div>
+      </div>
+
+      <div class="table-wrap mt-16" style="border:1px solid var(--border); border-radius:var(--radius-md);">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="col-center">Qtd</th>
+              <th class="col-right">Custo unit.</th>
+              <th class="col-right">Subtotal</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="lote-itens-tbody">
+            <tr><td colspan="5" class="table-empty">Nenhum item adicionado ao lote ainda.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <label class="switch-card mt-16" for="cmp-atualizar-custo">
+        <input type="checkbox" id="cmp-atualizar-custo" checked>
+        <div>
+          <strong>Atualizar preço de custo no cadastro dos produtos</strong>
+          <span>Mantém o cálculo de lucro bruto sempre atualizado após novas compras.</span>
+        </div>
+      </label>
+
+      <div class="form-actions">
+        <strong class="col-num" style="margin-right:auto; font-size:16px;">Total da nota: <span id="lote-total">R$ 0,00</span></strong>
+        <button type="button" id="btn-salvar-lote" class="btn btn-primary" disabled>Confirmar entrada no estoque</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-stack">
+    <div class="panel">
+      <div class="panel__header">
+        <h2>Últimas entradas registradas</h2>
+      </div>
+      <div class="panel__body">
+        {% if compras %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Fornecedor / Nota</th>
+                <th class="col-right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in compras %}
+              <tr>
+                <td class="col-num">{{ c.data_hora.strftime("%d/%m %H:%M") }}</td>
+                <td>
+                  <span class="cell-primary">{{ c.fornecedor.nome if c.fornecedor else 'Avulso' }}</span>
+                  {% if c.numero_nota %}<span class="cell-sub">{{ c.numero_nota }} · {{ c.itens | length }} item(ns)</span>{% endif %}
+                </td>
+                <td class="col-num col-right cell-primary">{{ c.total | moeda }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="table-empty"><strong>Nenhuma compra em lote registrada.</strong></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__header">
+        <h2>Fornecedores ({{ fornecedores | length }})</h2>
+      </div>
+      <div class="panel__body">
+        {% if fornecedores %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Nome</th><th>Telefone</th></tr></thead>
+            <tbody>
+              {% for f in fornecedores %}
+              <tr>
+                <td><span class="cell-primary">{{ f.nome }}</span>{% if f.contato %}<span class="cell-sub">{{ f.contato }}</span>{% endif %}</td>
+                <td class="col-num">{{ f.telefone or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="table-empty"><strong>Nenhum fornecedor cadastrado.</strong></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-fornecedor">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Novo fornecedor</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('compras.criar_fornecedor') }}">
+      <div class="modal__body">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="f-nome">Razão social / Nome *</label>
+            <input type="text" id="f-nome" name="nome" class="input" required>
+          </div>
+          <div class="form-field">
+            <label for="f-doc">CNPJ / CPF</label>
+            <input type="text" id="f-doc" name="documento" class="input">
+          </div>
+          <div class="form-field">
+            <label for="f-tel">Telefone</label>
+            <input type="text" id="f-tel" name="telefone" class="input">
+          </div>
+          <div class="form-field span-2">
+            <label for="f-contato">Pessoa de contato</label>
+            <input type="text" id="f-contato" name="contato" class="input">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Cadastrar fornecedor</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const selProd = document.getElementById("cmp-produto");
+    const inpQtd = document.getElementById("cmp-qtd");
+    const inpCusto = document.getElementById("cmp-custo");
+    const tbody = document.getElementById("lote-itens-tbody");
+    const elTotal = document.getElementById("lote-total");
+    const btnAdd = document.getElementById("btn-add-item-lote");
+    const btnSalvar = document.getElementById("btn-salvar-lote");
+    const itens = [];
+
+    function preencherCustoPadrao() {
+      const opt = selProd.options[selProd.selectedIndex];
+      if (opt) inpCusto.value = (opt.dataset.custo || "0.00").replace(".", ",");
+    }
+    if (selProd) {
+      preencherCustoPadrao();
+      selProd.addEventListener("change", preencherCustoPadrao);
+    }
+
+    function render() {
+      if (!itens.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Nenhum item adicionado ao lote ainda.</td></tr>';
+        elTotal.textContent = "R$ 0,00";
+        btnSalvar.disabled = true;
+        return;
+      }
+      let total = 0;
+      tbody.innerHTML = itens.map((it, idx) => {
+        const sub = it.quantidade * it.custo_unitario;
+        total += sub;
+        return `
+          <tr>
+            <td class="cell-primary">${it.nome}</td>
+            <td class="col-center col-num">${it.quantidade}</td>
+            <td class="col-right col-num">${window.Loja.formatarMoeda(it.custo_unitario)}</td>
+            <td class="col-right col-num cell-primary">${window.Loja.formatarMoeda(sub)}</td>
+            <td class="col-right"><button type="button" class="btn btn-ghost btn-sm" onclick="removerItemLote(${idx})">&times;</button></td>
+          </tr>
+        `;
+      }).join("");
+      elTotal.textContent = window.Loja.formatarMoeda(total);
+      btnSalvar.disabled = false;
+    }
+
+    window.removerItemLote = function (idx) {
+      itens.splice(idx, 1);
+      render();
+    };
+
+    btnAdd.addEventListener("click", () => {
+      if (!selProd || !selProd.value) return;
+      const qtd = parseInt(inpQtd.value, 10);
+      const custo = parseFloat((inpCusto.value || "0").replace(",", "."));
+      if (isNaN(qtd) || qtd <= 0 || isNaN(custo) || custo < 0) {
+        alert("Informe quantidade e custo válidos.");
+        return;
+      }
+      itens.push({
+        produto_id: Number(selProd.value),
+        nome: selProd.options[selProd.selectedIndex].textContent,
+        quantidade: qtd,
+        custo_unitario: custo,
+      });
+      render();
+    });
+
+    btnSalvar.addEventListener("click", async () => {
+      btnSalvar.disabled = true;
+      const resp = await fetch("/compras/registrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fornecedor_id: document.getElementById("cmp-fornecedor").value || null,
+          numero_nota: document.getElementById("cmp-nota").value,
+          atualizar_custo: document.getElementById("cmp-atualizar-custo").checked,
+          itens: itens,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.erro) {
+        alert(data.erro || "Erro ao registrar entrada.");
+        btnSalvar.disabled = false;
+        return;
+      }
+      window.location.reload();
+    });
+  })();
+</script>
+{% endblock %}

@@ -16,3 +16,6 @@ from .venda import Venda, ItemVenda  # noqa: E402,F401
 from .caixa import Caixa, MovimentacaoCaixa  # noqa: E402,F401
 from .configuracao import ConfiguracaoLoja  # noqa: E402,F401
 from .estoque import MovimentacaoEstoque  # noqa: E402,F401
+from .usuario import Usuario  # noqa: E402,F401
+from .cliente import Cliente, MovimentacaoFiado  # noqa: E402,F401
+from .fornecedor import Fornecedor, CompraLote, ItemCompra  # noqa: E402,F401

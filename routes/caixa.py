@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 from models import db
 from models.caixa import Caixa, MovimentacaoCaixa
-from utils import para_decimal, obter_caixa_aberto
+from utils import para_decimal, obter_caixa_aberto, obter_usuario_atual
 
 caixa_bp = Blueprint("caixa", __name__, url_prefix="/caixa")
 
@@ -32,10 +32,12 @@ def abrir():
         flash("O saldo inicial não pode ser negativo.", "erro")
         return redirect(url_for("caixa.index"))
 
+    usuario = obter_usuario_atual()
     novo_caixa = Caixa(
         data_abertura=datetime.utcnow(),
         saldo_inicial=saldo_inicial,
         status=Caixa.STATUS_ABERTO,
+        usuario_id=usuario.id if usuario else None,
     )
     db.session.add(novo_caixa)
     db.session.commit()
@@ -50,11 +52,23 @@ def fechar():
         flash("Não há caixa aberto para fechar.", "erro")
         return redirect(url_for("caixa.index"))
 
-    caixa.saldo_final = caixa.saldo_atual
+    saldo_esperado = caixa.saldo_atual
+    contado_raw = request.form.get("saldo_contado", "").strip()
+    saldo_contado = para_decimal(contado_raw) if contado_raw else saldo_esperado
+    diferenca = para_decimal(saldo_contado - saldo_esperado)
+    observacao = request.form.get("observacao_fechamento", "").strip()[:255]
+
+    caixa.saldo_final = saldo_esperado
+    caixa.saldo_contado = saldo_contado
+    caixa.diferenca = diferenca
+    caixa.observacao_fechamento = observacao
     caixa.data_fechamento = datetime.utcnow()
     caixa.status = Caixa.STATUS_FECHADO
     db.session.commit()
-    flash(f"Caixa fechado. Saldo final: R$ {caixa.saldo_final:.2f}".replace(".", ","), "sucesso")
+    flash(
+        f"Caixa fechado. Esperado: R$ {saldo_esperado:.2f} · Contado: R$ {saldo_contado:.2f} · Diferença: R$ {diferenca:.2f}".replace(".", ","),
+        "sucesso",
+    )
     return redirect(url_for("caixa.index"))
 
 

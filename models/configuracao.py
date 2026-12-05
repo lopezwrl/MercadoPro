@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from decimal import Decimal
 
 from . import db
 
@@ -53,6 +54,7 @@ FORMAS_PAGAMENTO_PADRAO = [
     {"id": "pix", "label": "Pix", "icone": "pix", "ativo": True},
     {"id": "debito", "label": "Débito", "icone": "card", "ativo": True},
     {"id": "credito", "label": "Crédito", "icone": "credit", "ativo": True},
+    {"id": "fiado", "label": "Fiado / Prazo", "icone": "user", "ativo": True},
 ]
 
 
@@ -93,6 +95,10 @@ class ConfiguracaoLoja(db.Model):
 
     estoque_minimo_padrao = db.Column(db.Integer, nullable=False, default=5)
     permitir_venda_sem_estoque = db.Column(db.Boolean, nullable=False, default=False)
+    taxa_debito = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("1.99"))
+    taxa_credito = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("3.99"))
+    bipagem_automatica = db.Column(db.Boolean, nullable=False, default=True)
+    exigir_login = db.Column(db.Boolean, nullable=False, default=True)
 
     documento = db.Column(db.String(40), nullable=True, default="")
     telefone = db.Column(db.String(40), nullable=True, default="")
@@ -131,8 +137,12 @@ class ConfiguracaoLoja(db.Model):
             if not itens:
                 return FORMAS_PAGAMENTO_PADRAO
             mapa_icones = {f["id"]: f["icone"] for f in FORMAS_PAGAMENTO_PADRAO}
+            existentes = {item.get("id") for item in itens}
             for item in itens:
                 item["icone"] = mapa_icones.get(item.get("id"), "cash")
+            for padrao in FORMAS_PAGAMENTO_PADRAO:
+                if padrao["id"] not in existentes:
+                    itens.append(dict(padrao))
             return itens
         except ValueError:
             return FORMAS_PAGAMENTO_PADRAO

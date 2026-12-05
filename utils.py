@@ -6,6 +6,9 @@ Mantidas em um único lugar para evitar duplicação e facilitar testes futuros.
 
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
+from functools import wraps
+
+from flask import session, redirect, url_for, flash, request, jsonify
 
 from models import db
 from models.caixa import Caixa
@@ -50,3 +53,35 @@ def gerar_numero_venda():
 def obter_caixa_aberto():
     """Retorna o caixa atualmente aberto, ou None se nenhum estiver aberto."""
     return Caixa.query.filter_by(status=Caixa.STATUS_ABERTO).first()
+
+
+def obter_usuario_atual():
+    """Retorna o usuário autenticado na sessão ou None."""
+    from models.usuario import Usuario
+    from models.configuracao import ConfiguracaoLoja
+
+    uid = session.get("usuario_id")
+    if uid:
+        usuario = Usuario.query.get(uid)
+        if usuario and usuario.ativo:
+            return usuario
+    cfg = ConfiguracaoLoja.obter_ou_criar()
+    if not cfg.exigir_login:
+        return Usuario.query.filter_by(perfil=Usuario.PERFIL_ADMIN, ativo=True).first()
+    return None
+
+
+def admin_requerido(fn):
+    """Restringe a rota a usuários com perfil administrador."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        usuario = obter_usuario_atual()
+        if not usuario or not usuario.eh_admin:
+            if request.is_json or request.path.startswith("/pdv/"):
+                return jsonify({"erro": "Acesso restrito ao administrador."}), 403
+            flash("Acesso restrito ao perfil Administrador.", "erro")
+            return redirect(url_for("dashboard.index"))
+        return fn(*args, **kwargs)
+
+    return wrapper

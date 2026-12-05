@@ -18,6 +18,10 @@ class Caixa(db.Model):
 
     saldo_inicial = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     saldo_final = db.Column(db.Numeric(10, 2), nullable=True)
+    saldo_contado = db.Column(db.Numeric(10, 2), nullable=True)
+    diferenca = db.Column(db.Numeric(10, 2), nullable=True)
+    observacao_fechamento = db.Column(db.String(255), nullable=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=True)
 
     status = db.Column(db.String(20), nullable=False, default=STATUS_ABERTO)
 
@@ -25,6 +29,7 @@ class Caixa(db.Model):
         "MovimentacaoCaixa", back_populates="caixa", cascade="all, delete-orphan"
     )
     vendas = db.relationship("Venda", back_populates="caixa")
+    usuario = db.relationship("Usuario")
 
     def _total_por_tipo(self, tipo):
         return sum(

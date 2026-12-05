@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Usuários{% endblock %}
+{% block cabecalho %}Usuários e Permissões{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Gerencie administradores e operadores de caixa com PIN rápido</p>{% endblock %}
+
+{% block conteudo %}
+
+<div class="panel-grid">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Equipe cadastrada</h2>
+    </div>
+    <div class="panel__body">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Login</th>
+              <th>Perfil</th>
+              <th>Situação</th>
+              <th class="col-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in usuarios %}
+            <tr class="{{ 'is-inactive' if not u.ativo }}">
+              <td class="cell-primary">{{ u.nome }}</td>
+              <td class="col-num">{{ u.login }}</td>
+              <td>
+                {% if u.eh_admin %}
+                  <span class="badge badge-brand">Administrador</span>
+                {% else %}
+                  <span class="badge badge-muted">Operador de Caixa</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if u.ativo %}
+                  <span class="badge badge-success">Ativo</span>
+                {% else %}
+                  <span class="badge badge-neutral">Inativo</span>
+                {% endif %}
+              </td>
+              <td class="col-right">
+                <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+                  <form method="post" action="{{ url_for('auth.alterar_pin', usuario_id=u.id) }}" style="display:inline-flex; gap:4px;">
+                    <input type="password" name="pin" class="input input-num" placeholder="Novo PIN" minlength="4" style="width:96px; padding:4px 8px;" required>
+                    <button type="submit" class="btn btn-ghost btn-sm">Trocar PIN</button>
+                  </form>
+                  <form method="post" action="{{ url_for('auth.alternar_usuario', usuario_id=u.id) }}">
+                    <button type="submit" class="btn btn-sm {{ 'btn-danger' if u.ativo else 'btn-success' }}">
+                      {{ 'Desativar' if u.ativo else 'Ativar' }}
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Novo usuário</h2>
+    </div>
+    <div class="panel__body is-padded">
+      <form method="post" action="{{ url_for('auth.criar_usuario') }}" class="admin-form-stack">
+        <div class="form-field">
+          <label for="u-nome">Nome completo</label>
+          <input type="text" id="u-nome" name="nome" class="input" required>
+        </div>
+        <div class="form-field">
+          <label for="u-login">Login curto (sem espaços)</label>
+          <input type="text" id="u-login" name="login" class="input" placeholder="ex: maria" required>
+        </div>
+        <div class="form-field">
+          <label for="u-pin">PIN numérico ou senha (mín. 4)</label>
+          <input type="password" id="u-pin" name="pin" class="input input-num" minlength="4" required>
+        </div>
+        <div class="form-field">
+          <label for="u-perfil">Perfil de acesso</label>
+          <select id="u-perfil" name="perfil" class="input">
+            <option value="operador">Operador de Caixa (PDV, Caixa, Consulta)</option>
+            <option value="admin">Administrador (Acesso total)</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Criar usuário</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

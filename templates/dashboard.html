@@ -21,7 +21,11 @@
   <div class="metric-cell">
     <span class="metric-cell__label">Faturamento hoje {{ svg_icon('cash', 'icon') }}</span>
     <span class="metric-cell__value">{{ faturamento_hoje | moeda }}</span>
+    {% if usuario_atual and usuario_atual.eh_admin %}
     <span class="metric-cell__sub">Lucro bruto est.: {{ lucro_estimado_hoje | moeda }}</span>
+    {% else %}
+    <span class="metric-cell__sub">Vendas concluídas hoje</span>
+    {% endif %}
   </div>
 
   <div class="metric-cell">
@@ -33,7 +37,11 @@
   <div class="metric-cell">
     <span class="metric-cell__label">Produtos ativos {{ svg_icon('box', 'icon') }}</span>
     <span class="metric-cell__value">{{ total_produtos }}</span>
+    {% if usuario_atual and usuario_atual.eh_admin %}
     <span class="metric-cell__sub">Capital em estoque: {{ valor_estoque | moeda }}</span>
+    {% else %}
+    <span class="metric-cell__sub">Itens ativos no catálogo</span>
+    {% endif %}
   </div>
 
   <div class="metric-cell">
