@@ -1,9 +1,12 @@
+import csv
+import io
 from datetime import datetime, date
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response
 
 from models import db
 from models.configuracao import ConfiguracaoLoja
+from models.estoque import MovimentacaoEstoque
 from models.produto import Produto
 from models.venda import Venda, ItemVenda
 from models.caixa import MovimentacaoCaixa
@@ -116,6 +119,7 @@ def finalizar_venda():
 
     for item in itens_para_gravar:
         produto = item["produto"]
+        saldo_anterior = produto.estoque
         produto.estoque = max(0, produto.estoque - item["quantidade"])
         db.session.add(ItemVenda(
             venda=venda,
@@ -124,6 +128,14 @@ def finalizar_venda():
             quantidade=item["quantidade"],
             preco_unitario=item["preco_unitario"],
             subtotal=item["subtotal"],
+        ))
+        db.session.add(MovimentacaoEstoque(
+            produto_id=produto.id,
+            tipo="venda",
+            quantidade=item["quantidade"],
+            saldo_anterior=saldo_anterior,
+            saldo_novo=produto.estoque,
+            observacao=f"Venda {venda.numero}",
         ))
 
     if forma_pagamento == "dinheiro":
@@ -177,3 +189,62 @@ def listar():
 def detalhes(venda_id):
     venda = Venda.query.get_or_404(venda_id)
     return jsonify(venda.to_dict(detalhado=True))
+
+
+@vendas_bp.route("/vendas/<int:venda_id>/cancelar", methods=["POST"])
+def cancelar(venda_id):
+    venda = Venda.query.get_or_404(venda_id)
+    if venda.status == "cancelada":
+        flash(f"A venda {venda.numero} já está cancelada.", "info")
+        return redirect(url_for("vendas.listar"))
+
+    venda.status = "cancelada"
+    for item in venda.itens:
+        if item.produto:
+            saldo_anterior = item.produto.estoque
+            item.produto.estoque = saldo_anterior + item.quantidade
+            db.session.add(
+                MovimentacaoEstoque(
+                    produto_id=item.produto.id,
+                    tipo="estorno",
+                    quantidade=item.quantidade,
+                    saldo_anterior=saldo_anterior,
+                    saldo_novo=item.produto.estoque,
+                    observacao=f"Estorno venda {venda.numero}",
+                )
+            )
+
+    if venda.forma_pagamento == "dinheiro":
+        caixa = obter_caixa_aberto()
+        if caixa and caixa.id == venda.caixa_id:
+            db.session.add(
+                MovimentacaoCaixa(
+                    caixa_id=caixa.id,
+                    tipo="saida",
+                    descricao=f"Estorno venda {venda.numero} (dinheiro)",
+                    valor=venda.total,
+                )
+            )
+
+    db.session.commit()
+    flash(f"Venda {venda.numero} cancelada e itens devolvidos ao estoque.", "sucesso")
+    return redirect(url_for("vendas.listar"))
+
+
+@vendas_bp.route("/vendas/exportar-csv")
+def exportar_csv():
+    vendas = Venda.query.order_by(Venda.data_hora.desc()).limit(1000).all()
+    saida = io.StringIO()
+    writer = csv.writer(saida, delimiter=";")
+    writer.writerow(["Numero", "Data", "Itens", "Subtotal", "Desconto", "Total", "Pagamento", "Status"])
+    for v in vendas:
+        writer.writerow([
+            v.numero, v.data_hora.strftime("%d/%m/%Y %H:%M:%S"), v.quantidade_itens,
+            f"{v.subtotal:.2f}", f"{v.desconto:.2f}", f"{v.total:.2f}",
+            v.forma_pagamento, v.status,
+        ])
+    return Response(
+        saida.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=vendas.csv"},
+    )

@@ -1,7 +1,11 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
+import csv
+import io
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, Response
 from sqlalchemy import or_
 
 from models import db
+from models.estoque import MovimentacaoEstoque
 from models.produto import Produto
 from utils import para_decimal
 
@@ -142,22 +146,88 @@ def _salvar_produto(produto):
     return None
 
 
+@produtos_bp.route("/<int:produto_id>/movimentar", methods=["POST"])
+def movimentar_estoque(produto_id):
+    produto = Produto.query.get_or_404(produto_id)
+    tipo = request.form.get("tipo", "entrada").strip()
+    observacao = request.form.get("observacao", "").strip()[:255]
+
+    try:
+        quantidade = int(request.form.get("quantidade", 0))
+    except ValueError:
+        flash("Quantidade inválida para ajuste de estoque.", "erro")
+        return redirect(url_for("produtos.listar"))
+
+    if quantidade <= 0 and tipo != "ajuste":
+        flash("Informe uma quantidade maior que zero.", "erro")
+        return redirect(url_for("produtos.listar"))
+
+    saldo_anterior = produto.estoque
+    if tipo == "entrada":
+        produto.estoque = saldo_anterior + quantidade
+    elif tipo == "saida":
+        if quantidade > saldo_anterior:
+            flash(f"Saída maior que o estoque disponível ({saldo_anterior} {produto.unidade}).", "erro")
+            return redirect(url_for("produtos.listar"))
+        produto.estoque = saldo_anterior - quantidade
+    elif tipo == "ajuste":
+        if quantidade < 0:
+            flash("Estoque ajustado não pode ser negativo.", "erro")
+            return redirect(url_for("produtos.listar"))
+        produto.estoque = quantidade
+    else:
+        flash("Tipo de movimentação inválido.", "erro")
+        return redirect(url_for("produtos.listar"))
+
+    db.session.add(
+        MovimentacaoEstoque(
+            produto_id=produto.id,
+            tipo=tipo,
+            quantidade=quantidade,
+            saldo_anterior=saldo_anterior,
+            saldo_novo=produto.estoque,
+            observacao=observacao or f"Ajuste manual ({tipo})",
+        )
+    )
+    db.session.commit()
+    flash(f"Estoque de '{produto.nome}' atualizado para {produto.estoque} {produto.unidade}.", "sucesso")
+    return redirect(url_for("produtos.listar"))
+
+
+@produtos_bp.route("/exportar-csv")
+def exportar_csv():
+    produtos = Produto.query.order_by(Produto.nome.asc()).all()
+    saida = io.StringIO()
+    writer = csv.writer(saida, delimiter=";")
+    writer.writerow(["Codigo", "Nome", "Categoria", "Unidade", "Preco Custo", "Preco Venda", "Estoque", "Minimo", "Ativo"])
+    for p in produtos:
+        writer.writerow([
+            p.codigo, p.nome, p.categoria or "", p.unidade,
+            f"{p.preco_custo:.2f}", f"{p.preco_venda:.2f}",
+            p.estoque, p.estoque_minimo, "Sim" if p.ativo else "Nao",
+        ])
+    return Response(
+        saida.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=produtos.csv"},
+    )
+
+
 # ---------------------------------------------------------------------------
-# API interna (JSON) — usada pela busca instantânea do PDV.
+# API interna (JSON) — usada pela busca instantânea e grade do PDV.
 # ---------------------------------------------------------------------------
 
 @produtos_bp.route("/api/buscar")
 def api_buscar():
     termo = request.args.get("q", "").strip()
-    if len(termo) < 1:
-        return jsonify([])
+    categoria = request.args.get("categoria", "").strip()
 
-    like = f"%{termo}%"
-    produtos = (
-        Produto.query.filter(Produto.ativo.is_(True))
-        .filter(or_(Produto.nome.ilike(like), Produto.codigo.ilike(like)))
-        .order_by(Produto.nome.asc())
-        .limit(20)
-        .all()
-    )
+    query = Produto.query.filter(Produto.ativo.is_(True))
+    if categoria:
+        query = query.filter(Produto.categoria == categoria)
+    if termo:
+        like = f"%{termo}%"
+        query = query.filter(or_(Produto.nome.ilike(like), Produto.codigo.ilike(like)))
+
+    produtos = query.order_by(Produto.nome.asc()).limit(32).all()
     return jsonify([p.to_dict() for p in produtos])

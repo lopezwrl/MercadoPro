@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block titulo %}Ponto de Venda{% endblock %}
-{% block cabecalho %}Ponto de Venda (PDV){% endblock %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Balcão / PDV{% endblock %}
+{% block cabecalho %}Ponto de Venda{% endblock %}
 {% block subcabecalho %}<p class="subtitulo">Caixa aberto desde {{ caixa.data_abertura.strftime("%d/%m %H:%M") }}</p>{% endblock %}
 
 {% block acoes_topbar %}
 <span class="kbd-hint"><kbd>F2</kbd> buscar</span>
 <span class="kbd-hint"><kbd>F4</kbd> finalizar</span>
-<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico</a>
+<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico de vendas</a>
 {% endblock %}
 
 {% block conteudo %}
@@ -25,21 +26,31 @@
   <div class="pdv-coluna-esquerda">
     <div class="pdv-search">
       <div class="form-field">
-        <label for="campo-busca-produto">Buscar produto por nome ou código</label>
-        <input type="text" id="campo-busca-produto" class="input" placeholder="Digite o nome ou passe o código de barras... (F2)" autocomplete="off">
+        <label for="campo-busca-produto">Buscar produto por nome ou código de barras</label>
+        <input type="text" id="campo-busca-produto" class="input" placeholder="Digite para buscar ou bipe o código... (F2)" autocomplete="off">
       </div>
       <div id="resultados-busca" class="pdv-search__results" role="listbox" aria-label="Resultados da busca"></div>
     </div>
 
+    <div class="pdv-catalog" aria-label="Acesso rápido por categoria">
+      <div class="pdv-cat-tabs" id="pdv-cat-tabs">
+        <button type="button" class="pdv-cat-tab is-active" data-categoria="">Todos</button>
+        {% for cat in config_loja.categorias %}
+        <button type="button" class="pdv-cat-tab" data-categoria="{{ cat }}">{{ cat }}</button>
+        {% endfor %}
+      </div>
+      <div class="pdv-tiles" id="pdv-tiles"></div>
+    </div>
+
     <div class="cart-panel">
       <div class="cart-panel__header">
-        <h2>Carrinho (<span id="contador-itens">0</span> itens)</h2>
+        <h2>Itens na venda (<span id="contador-itens">0</span>)</h2>
       </div>
       <div id="lista-carrinho"></div>
       <div id="carrinho-vazio" class="cart-empty">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h-2l-1 2v2h2l3.6 7.59-1.35 2.44c-.16.28-.25.61-.25.97 0 1.1.9 2 2 2h12v-2h-11.58c-.13-.03-.22-.14-.22-.28l.03-.14.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1h-14.42l-.94-2zm-1 20c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm12 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
-        <strong>Carrinho vazio</strong>
-        <span>Busque um produto acima para começar a venda.</span>
+        {{ svg_icon('cart', 'icon') }}
+        <strong>Nenhum item selecionado</strong>
+        <span>Busque acima ou clique em um produto do catálogo rápido.</span>
       </div>
     </div>
   </div>
@@ -68,7 +79,7 @@
           data-forma="{{ f.id }}"
           aria-pressed="{{ 'true' if loop.first else 'false' }}"
         >
-          <span aria-hidden="true">{{ f.icone }}</span>
+          {{ svg_icon(f.icone, 'icon') }}
           <span>{{ f.label }}</span>
         </button>
         {% endfor %}
@@ -79,7 +90,7 @@
           <label for="campo-valor-recebido">Valor recebido (R$)</label>
           <input type="text" id="campo-valor-recebido" class="input input-num" placeholder="0,00" inputmode="decimal">
         </div>
-        <div class="cash-presets" aria-label="Atalhos de valor em dinheiro">
+        <div class="cash-presets" aria-label="Atalhos de cédulas">
           <button type="button" class="cash-preset-btn" data-preset="exato">Exato</button>
           <button type="button" class="cash-preset-btn" data-preset="20">R$ 20</button>
           <button type="button" class="cash-preset-btn" data-preset="50">R$ 50</button>
@@ -105,14 +116,17 @@
 <div class="modal-overlay" id="modal-recibo">
   <div class="modal">
     <div class="modal__header">
-      <h3>Venda concluída!</h3>
+      <h3>Venda registrada</h3>
     </div>
     <div class="modal__body">
       <div id="recibo-conteudo"></div>
     </div>
     <div class="modal__footer">
-      <button type="button" id="btn-imprimir-recibo" class="btn btn-ghost">Imprimir cupom</button>
-      <button type="button" id="btn-nova-venda" class="btn btn-primary">Iniciar nova venda</button>
+      <button type="button" id="btn-imprimir-recibo" class="btn btn-ghost">
+        {{ svg_icon('printer', 'icon') }}
+        Imprimir cupom
+      </button>
+      <button type="button" id="btn-nova-venda" class="btn btn-primary">Nova venda</button>
     </div>
   </div>
 </div>

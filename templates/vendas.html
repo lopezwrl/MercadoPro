@@ -1,9 +1,14 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% block titulo %}Vendas{% endblock %}
 {% block cabecalho %}Histórico de vendas{% endblock %}
 {% block subcabecalho %}<p class="subtitulo">{{ vendas | length }} venda(s) encontrada(s)</p>{% endblock %}
 
 {% block acoes_topbar %}
+<a href="{{ url_for('vendas.exportar_csv') }}" class="btn btn-ghost">
+  {{ svg_icon('download', 'icon') }}
+  Exportar CSV
+</a>
 <a href="{{ url_for('vendas.pdv') }}" class="btn btn-primary">Nova venda</a>
 {% endblock %}
 
@@ -64,7 +69,15 @@
               {% endif %}
             </td>
             <td class="col-right">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="verDetalhesVenda({{ v.id }})">Detalhes</button>
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="verDetalhesVenda({{ v.id }})">Detalhes</button>
+                {% if v.status == "concluida" %}
+                <form method="post" action="{{ url_for('vendas.cancelar', venda_id=v.id) }}"
+                      onsubmit="return confirm('Cancelar a venda {{ v.numero }} e devolver os itens ao estoque?');">
+                  <button type="submit" class="btn btn-danger btn-sm">Estornar</button>
+                </form>
+                {% endif %}
+              </div>
             </td>
           </tr>
           {% endfor %}

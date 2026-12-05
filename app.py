@@ -36,13 +36,15 @@ def create_app(env=None):
     @app.context_processor
     def injetar_globais():
         from models.configuracao import ConfiguracaoLoja
+        from utils import obter_caixa_aberto
 
         cfg = ConfiguracaoLoja.obter_ou_criar(
-            nome_padrao=app.config.get("NOME_LOJA", "MercadoPro")
+            nome_padrao=app.config.get("NOME_LOJA", "Comércio Local")
         )
         return {
             "nome_loja": cfg.nome_loja,
             "config_loja": cfg,
+            "caixa_global": obter_caixa_aberto(),
         }
 
     # Registro dos blueprints (mantém as rotas organizadas por módulo/tela).

@@ -6,9 +6,9 @@ from . import db
 SEGMENTOS_PRESETS = {
     "mercadinho": {
         "label": "Mercadinho / Mercearia",
-        "icone": "🛒",
-        "slogan": "Seu mercado de bairro",
-        "paleta": "terracota",
+        "icone": "cart",
+        "slogan": "Atendimento de balcão e estoque",
+        "paleta": "pinho",
         "categorias": [
             "Alimentos",
             "Bebidas",
@@ -30,9 +30,9 @@ SEGMENTOS_PRESETS = {
     },
     "petshop": {
         "label": "Petshop & Agro",
-        "icone": "🐾",
-        "slogan": "Cuidado completo para seu pet",
-        "paleta": "pet",
+        "icone": "pet",
+        "slogan": "Produtos, rações e atendimento",
+        "paleta": "marinho",
         "categorias": [
             "Rações",
             "Petiscos",
@@ -49,14 +49,14 @@ SEGMENTOS_PRESETS = {
             ("PET002", "Ração Gatos Castrados 3kg", "Rações", "42.00", "68.90", 18, 4, "PCT"),
             ("PET003", "Areia Sanitária 4kg", "Areias & Tapetes", "11.50", "19.90", 24, 6, "PCT"),
             ("PET004", "Shampoo Neutro Pet 500ml", "Higiene Pet", "14.00", "26.50", 15, 4, "UN"),
-            ("PET005", "Bolinha Mordedor Resistente", "Brinquedos", "8.50", "18.90", 20, 5, "UN"),
+            ("PET005", "Mordedor Borracha Maciça", "Brinquedos", "8.50", "18.90", 20, 5, "UN"),
         ],
     },
     "construcao": {
         "label": "Casa de Construção",
-        "icone": "🧱",
-        "slogan": "Tudo para sua obra e reforma",
-        "paleta": "construcao",
+        "icone": "obra",
+        "slogan": "Materiais, ferragens e hidráulica",
+        "paleta": "ferro",
         "categorias": [
             "Cimento & Argamassa",
             "Ferramentas",
@@ -67,7 +67,7 @@ SEGMENTOS_PRESETS = {
             "Parafusos & Fixação",
             "Acabamento",
         ],
-        "unidades": ["UN", "SC", "M", "M²", "KG", "L", "CX", "PCT", "PAR"],
+        "unidades": ["UN", "SC", "M", "M2", "KG", "L", "CX", "PCT", "PAR"],
         "exemplos": [
             ("OBR001", "Cimento CP-II 50kg", "Cimento & Argamassa", "26.00", "36.90", 60, 15, "SC"),
             ("OBR002", "Tinta Acrílica Fosca 18L", "Tintas", "165.00", "249.00", 10, 3, "UN"),
@@ -77,10 +77,10 @@ SEGMENTOS_PRESETS = {
         ],
     },
     "personalizado": {
-        "label": "Comércio Personalizado",
-        "icone": "🏪",
-        "slogan": "Gestão simples e completa",
-        "paleta": "roxo",
+        "label": "Comércio Geral",
+        "icone": "store",
+        "slogan": "Operação de vendas e estoque",
+        "paleta": "vinho",
         "categorias": ["Geral", "Destaques", "Promoções", "Acessórios", "Serviços"],
         "unidades": ["UN", "KG", "PCT", "CX", "L", "M"],
         "exemplos": [
@@ -91,45 +91,41 @@ SEGMENTOS_PRESETS = {
 }
 
 PALETAS = {
-    "terracota": {
-        "nome": "Terracota & Esmeralda",
-        "primaria": "#D95D39",
-        "primaria_hover": "#BE4927",
-        "primaria_soft": "#FDECE6",
-        "secundaria": "#0F8B6D",
-        "sidebar": "#1C1917",
+    "pinho": {
+        "nome": "Verde Pinho & Grafite",
+        "primaria": "#166534",
+        "primaria_hover": "#14532D",
+        "primaria_soft": "#DCFCE7",
+        "secundaria": "#0F766E",
     },
-    "pet": {
-        "nome": "Turquesa & Âmbar",
-        "primaria": "#0D9488",
-        "primaria_hover": "#0F766E",
-        "primaria_soft": "#E6F7F5",
-        "secundaria": "#D97706",
-        "sidebar": "#112224",
+    "marinho": {
+        "nome": "Azul Marinho & Ardósia",
+        "primaria": "#1E3A8A",
+        "primaria_hover": "#172554",
+        "primaria_soft": "#DBEAFE",
+        "secundaria": "#0F766E",
     },
-    "construcao": {
-        "nome": "Laranja Obra & Grafite",
-        "primaria": "#EA580C",
-        "primaria_hover": "#C2410C",
-        "primaria_soft": "#FFEDE3",
-        "secundaria": "#0F8B6D",
-        "sidebar": "#1E2229",
+    "ferro": {
+        "nome": "Ocre & Ferro Industrial",
+        "primaria": "#9A3412",
+        "primaria_hover": "#7C2D12",
+        "primaria_soft": "#FFEDD5",
+        "secundaria": "#166534",
     },
-    "roxo": {
-        "nome": "Ameixa & Esmeralda",
-        "primaria": "#7C3AED",
-        "primaria_hover": "#6D28D9",
-        "primaria_soft": "#F1EBFE",
-        "secundaria": "#059669",
-        "sidebar": "#1D162B",
+    "vinho": {
+        "nome": "Bordô & Carvão",
+        "primaria": "#881337",
+        "primaria_hover": "#6B0F2B",
+        "primaria_soft": "#FFE4E6",
+        "secundaria": "#166534",
     },
 }
 
 FORMAS_PAGAMENTO_PADRAO = [
-    {"id": "dinheiro", "label": "Dinheiro", "icone": "💵", "ativo": True},
-    {"id": "pix", "label": "Pix", "icone": "⚡", "ativo": True},
-    {"id": "debito", "label": "Débito", "icone": "💳", "ativo": True},
-    {"id": "credito", "label": "Crédito", "icone": "💎", "ativo": True},
+    {"id": "dinheiro", "label": "Dinheiro", "icone": "cash", "ativo": True},
+    {"id": "pix", "label": "Pix", "icone": "pix", "ativo": True},
+    {"id": "debito", "label": "Débito", "icone": "card", "ativo": True},
+    {"id": "credito", "label": "Crédito", "icone": "credit", "ativo": True},
 ]
 
 
@@ -139,14 +135,14 @@ class ConfiguracaoLoja(db.Model):
     __tablename__ = "configuracoes_loja"
 
     id = db.Column(db.Integer, primary_key=True)
-    nome_loja = db.Column(db.String(120), nullable=False, default="MercadoPro")
-    slogan = db.Column(db.String(160), nullable=False, default="Seu comércio inteligente")
-    emoji_logo = db.Column(db.String(16), nullable=False, default="🛒")
+    nome_loja = db.Column(db.String(120), nullable=False, default="Comércio Local")
+    slogan = db.Column(db.String(160), nullable=False, default="Atendimento de balcão e estoque")
+    emoji_logo = db.Column(db.String(16), nullable=False, default="cart")
 
     segmento = db.Column(db.String(40), nullable=False, default="mercadinho")
-    tema_paleta = db.Column(db.String(40), nullable=False, default="terracota")
-    cor_primaria = db.Column(db.String(20), nullable=False, default="#D95D39")
-    tema_escuro = db.Column(db.String(16), nullable=False, default="auto")  # auto | claro | escuro
+    tema_paleta = db.Column(db.String(40), nullable=False, default="pinho")
+    cor_primaria = db.Column(db.String(20), nullable=False, default="#166534")
+    tema_escuro = db.Column(db.String(16), nullable=False, default="claro")  # claro | escuro | auto
     modo_acessivel = db.Column(db.Boolean, nullable=False, default=False)
 
     categorias_json = db.Column(db.Text, nullable=False, default="[]")
@@ -160,10 +156,17 @@ class ConfiguracaoLoja(db.Model):
     telefone = db.Column(db.String(40), nullable=True, default="")
     endereco = db.Column(db.String(200), nullable=True, default="")
     mensagem_cupom = db.Column(
-        db.String(200), nullable=False, default="Obrigado pela preferência! Volte sempre."
+        db.String(200), nullable=False, default="Obrigado pela preferência. Volte sempre."
     )
 
     atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def icone_chave(self):
+        chaves_validas = {"cart", "pet", "obra", "store"}
+        if self.emoji_logo in chaves_validas:
+            return self.emoji_logo
+        return self.segmento_info.get("icone", "store")
 
     @property
     def categorias(self):
@@ -185,7 +188,12 @@ class ConfiguracaoLoja(db.Model):
     def formas_pagamento(self):
         try:
             itens = json.loads(self.formas_pagamento_json or "[]")
-            return itens if itens else FORMAS_PAGAMENTO_PADRAO
+            if not itens:
+                return FORMAS_PAGAMENTO_PADRAO
+            mapa_icones = {f["id"]: f["icone"] for f in FORMAS_PAGAMENTO_PADRAO}
+            for item in itens:
+                item["icone"] = mapa_icones.get(item.get("id"), "cash")
+            return itens
         except ValueError:
             return FORMAS_PAGAMENTO_PADRAO
 
@@ -200,19 +208,26 @@ class ConfiguracaoLoja(db.Model):
     @property
     def paleta_ativa(self):
         if self.tema_paleta == "custom":
-            cor = self.cor_primaria or "#D95D39"
+            cor = self.cor_primaria or "#166534"
             return {
                 "nome": "Personalizada",
                 "primaria": cor,
                 "primaria_hover": cor,
-                "primaria_soft": "#F3EFEA",
-                "secundaria": "#0F8B6D",
-                "sidebar": "#1C1917",
+                "primaria_soft": "#E4E4E7",
+                "secundaria": "#0F766E",
             }
-        return PALETAS.get(self.tema_paleta, PALETAS["terracota"])
+        # Compatibilidade com chaves antigas se já estiverem no database.db
+        aliases = {
+            "terracota": "pinho",
+            "pet": "marinho",
+            "construcao": "ferro",
+            "roxo": "vinho",
+        }
+        chave = aliases.get(self.tema_paleta, self.tema_paleta)
+        return PALETAS.get(chave, PALETAS["pinho"])
 
     @classmethod
-    def obter_ou_criar(cls, nome_padrao="MercadoPro"):
+    def obter_ou_criar(cls, nome_padrao="Comércio Local"):
         cfg = cls.query.first()
         if cfg:
             return cfg
@@ -224,6 +239,7 @@ class ConfiguracaoLoja(db.Model):
             segmento="mercadinho",
             tema_paleta=preset["paleta"],
             cor_primaria=PALETAS[preset["paleta"]]["primaria"],
+            tema_escuro="claro",
             categorias_json=json.dumps(preset["categorias"], ensure_ascii=False),
             unidades_json=json.dumps(preset["unidades"], ensure_ascii=False),
             formas_pagamento_json=json.dumps(FORMAS_PAGAMENTO_PADRAO, ensure_ascii=False),

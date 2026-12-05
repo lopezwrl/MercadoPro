@@ -1,11 +1,16 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% block titulo %}Produtos{% endblock %}
-{% block cabecalho %}Produtos{% endblock %}
+{% block cabecalho %}Produtos e Estoque{% endblock %}
 {% block subcabecalho %}<p class="subtitulo">{{ produtos | length }} produto(s) encontrado(s)</p>{% endblock %}
 
 {% block acoes_topbar %}
+<a href="{{ url_for('produtos.exportar_csv') }}" class="btn btn-ghost">
+  {{ svg_icon('download', 'icon') }}
+  Exportar CSV
+</a>
 <a href="{{ url_for('produtos.novo') }}" class="btn btn-primary">
-  <svg class="icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+  {{ svg_icon('plus', 'icon') }}
   Novo produto
 </a>
 {% endblock %}
@@ -83,6 +88,10 @@
             </td>
             <td class="col-right">
               <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <button type="button" class="btn btn-ghost btn-sm"
+                        onclick="abrirAjusteEstoque({{ p.id }}, '{{ p.nome | e }}', {{ p.estoque }}, '{{ p.unidade }}')">
+                  Estoque
+                </button>
                 <a href="{{ url_for('produtos.editar', produto_id=p.id) }}" class="btn btn-secondary btn-sm">Editar</a>
                 <form method="post" action="{{ url_for('produtos.alternar_status', produto_id=p.id) }}"
                       onsubmit="return confirm('{{ 'Desativar' if p.ativo else 'Reativar' }} o produto {{ p.nome }}?');">
@@ -106,4 +115,55 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-ajuste-estoque">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Movimentar estoque</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" id="form-ajuste-estoque">
+      <div class="modal__body">
+        <p class="cell-primary" id="ajuste-produto-nome" style="margin-bottom:4px;"></p>
+        <p class="text-muted" id="ajuste-estoque-atual" style="margin-bottom:14px;"></p>
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="ajuste-tipo">Tipo de movimento</label>
+            <select class="input" id="ajuste-tipo" name="tipo">
+              <option value="entrada">Entrada (compra / reposição)</option>
+              <option value="saida">Saída (perda / avaria)</option>
+              <option value="ajuste">Definir saldo exato</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="ajuste-qtd">Quantidade</label>
+            <input class="input input-num" type="number" min="0" id="ajuste-qtd" name="quantidade" required>
+          </div>
+          <div class="form-field span-2">
+            <label for="ajuste-obs">Observação</label>
+            <input class="input" type="text" id="ajuste-obs" name="observacao" placeholder="Ex.: Nota fiscal 1024, inventário...">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar ajuste</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function abrirAjusteEstoque(id, nome, estoqueAtual, unidade) {
+    document.getElementById("form-ajuste-estoque").action = `/produtos/${id}/movimentar`;
+    document.getElementById("ajuste-produto-nome").textContent = nome;
+    document.getElementById("ajuste-estoque-atual").textContent = `Saldo atual: ${estoqueAtual} ${unidade}`;
+    document.getElementById("ajuste-qtd").value = "";
+    document.getElementById("ajuste-obs").value = "";
+    document.getElementById("modal-ajuste-estoque").classList.add("is-open");
+  }
+</script>
 {% endblock %}

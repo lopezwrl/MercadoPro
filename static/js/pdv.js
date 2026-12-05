@@ -58,11 +58,62 @@
   const reciboConteudo = document.getElementById("recibo-conteudo");
   const btnNovaVenda = document.getElementById("btn-nova-venda");
   const btnImprimirRecibo = document.getElementById("btn-imprimir-recibo");
+  const gradeTiles = document.getElementById("pdv-tiles");
+  const abasCategoria = document.querySelectorAll(".pdv-cat-tab");
 
   if (!campoBusca) return; // Segurança: script só roda na página do PDV.
   if (blocoDinheiro) {
     blocoDinheiro.style.display = formaPagamento === "dinheiro" ? "block" : "none";
   }
+
+  // ------------------------------------------------------------------
+  // Grade rápida de produtos por categoria
+  // ------------------------------------------------------------------
+  async function carregarGradeRapida(categoria) {
+    if (!gradeTiles) return;
+    try {
+      const url = categoria
+        ? `/produtos/api/buscar?categoria=${encodeURIComponent(categoria)}`
+        : "/produtos/api/buscar";
+      const resp = await fetch(url);
+      const produtos = await resp.json();
+      if (!produtos.length) {
+        gradeTiles.innerHTML = `<div class="text-muted" style="grid-column:1/-1;padding:12px 0;">Nenhum produto ativo nesta categoria.</div>`;
+        return;
+      }
+      gradeTiles.innerHTML = produtos
+        .map((p) => {
+          const bloqueado = !permitirSemEstoque && p.estoque <= 0;
+          return `
+            <button type="button" class="pdv-tile" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
+              <strong>${escapeHtml(p.nome)}</strong>
+              <small>${escapeHtml(p.codigo)} · Est: ${p.estoque} ${escapeHtml(p.unidade)}</small>
+              <span class="pdv-tile__price">${formatarMoeda(p.preco_venda)}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      const mapa = new Map(produtos.map((p) => [p.id, p]));
+      gradeTiles.querySelectorAll(".pdv-tile").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const prod = mapa.get(Number(btn.getAttribute("data-id")));
+          if (prod) adicionarAoCarrinho(prod);
+        });
+      });
+    } catch (erro) {
+      console.error("Erro ao carregar grade rápida:", erro);
+    }
+  }
+
+  abasCategoria.forEach((aba) => {
+    aba.addEventListener("click", () => {
+      abasCategoria.forEach((a) => a.classList.remove("is-active"));
+      aba.classList.add("is-active");
+      carregarGradeRapida(aba.getAttribute("data-categoria") || "");
+    });
+  });
+  carregarGradeRapida("");
 
   // ------------------------------------------------------------------
   // Busca de produtos
@@ -469,6 +520,8 @@
     campoRecebido.value = "";
     renderizarCarrinho();
     btnFinalizar.textContent = "Finalizar venda (F4)";
+    const abaAtiva = document.querySelector(".pdv-cat-tab.is-active");
+    carregarGradeRapida(abaAtiva ? abaAtiva.getAttribute("data-categoria") || "" : "");
   }
 
   btnFinalizar.addEventListener("click", finalizarVenda);

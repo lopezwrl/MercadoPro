@@ -1,7 +1,8 @@
 import json
+import os
 from decimal import Decimal
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, send_file, current_app
 
 from models import db
 from models.configuracao import (
@@ -49,8 +50,10 @@ def salvar():
     if nome:
         cfg.nome_loja = nome[:120]
 
-    cfg.slogan = request.form.get("slogan", "").strip()[:160] or "Gestão simples e completa"
-    cfg.emoji_logo = request.form.get("emoji_logo", "").strip()[:16] or "🏪"
+    cfg.slogan = request.form.get("slogan", "").strip()[:160] or "Operação de vendas e estoque"
+    icone = request.form.get("emoji_logo", "").strip()[:16]
+    if icone in ("cart", "pet", "obra", "store"):
+        cfg.emoji_logo = icone
 
     segmento = request.form.get("segmento", cfg.segmento)
     if segmento in SEGMENTOS_PRESETS:
@@ -178,3 +181,12 @@ def alternar_preferencia():
             "modo_acessivel": cfg.modo_acessivel,
         }
     )
+
+
+@admin_bp.route("/backup-banco")
+def backup_banco():
+    caminho = os.path.join(os.path.abspath(os.path.dirname(os.path.dirname(__file__))), "database.db")
+    if not os.path.exists(caminho):
+        flash("Arquivo de banco de dados ainda não foi gerado.", "erro")
+        return redirect(url_for("admin.index"))
+    return send_file(caminho, as_attachment=True, download_name="backup-loja.db")

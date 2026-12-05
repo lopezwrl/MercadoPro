@@ -16,7 +16,10 @@ def index():
     fim_hoje = datetime.combine(hoje, datetime.max.time())
 
     vendas_hoje = (
-        Venda.query.filter(Venda.data_hora.between(inicio_hoje, fim_hoje))
+        Venda.query.filter(
+            Venda.data_hora.between(inicio_hoje, fim_hoje),
+            Venda.status == "concluida",
+        )
         .order_by(Venda.data_hora.desc())
         .all()
     )
@@ -25,12 +28,28 @@ def index():
     qtd_vendas_hoje = len(vendas_hoje)
     ticket_medio = para_decimal(faturamento_hoje / qtd_vendas_hoje) if qtd_vendas_hoje else para_decimal(0)
 
-    total_produtos = Produto.query.filter_by(ativo=True).count()
-    produtos_estoque_baixo = [p for p in Produto.query.filter_by(ativo=True).all() if p.estoque_baixo]
+    custo_hoje = para_decimal(0)
+    for venda in vendas_hoje:
+        for item in venda.itens:
+            if item.produto and item.produto.preco_custo:
+                custo_hoje += para_decimal(item.produto.preco_custo * item.quantidade)
+    lucro_estimado_hoje = para_decimal(faturamento_hoje - custo_hoje)
+
+    produtos_ativos = Produto.query.filter_by(ativo=True).all()
+    total_produtos = len(produtos_ativos)
+    produtos_estoque_baixo = [p for p in produtos_ativos if p.estoque_baixo]
+    valor_estoque = para_decimal(
+        sum((para_decimal(p.preco_custo * p.estoque) for p in produtos_ativos), para_decimal(0))
+    )
 
     caixa = obter_caixa_aberto()
 
-    ultimas_vendas = Venda.query.order_by(Venda.data_hora.desc()).limit(8).all()
+    ultimas_vendas = (
+        Venda.query.filter_by(status="concluida")
+        .order_by(Venda.data_hora.desc())
+        .limit(8)
+        .all()
+    )
 
     totais_pagamento = {}
     for v in vendas_hoje:
@@ -49,9 +68,11 @@ def index():
         "dashboard.html",
         nome_loja=current_app.config.get("NOME_LOJA"),
         faturamento_hoje=faturamento_hoje,
+        lucro_estimado_hoje=lucro_estimado_hoje,
         qtd_vendas_hoje=qtd_vendas_hoje,
         ticket_medio=ticket_medio,
         total_produtos=total_produtos,
+        valor_estoque=valor_estoque,
         produtos_estoque_baixo=produtos_estoque_baixo,
         caixa=caixa,
         ultimas_vendas=ultimas_vendas,
