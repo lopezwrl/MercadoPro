@@ -12,7 +12,7 @@ from models.configuracao import (
     FORMAS_PAGAMENTO_PADRAO,
 )
 from models.produto import Produto
-from utils import para_decimal, admin_requerido
+from utils import para_decimal, admin_requerido, registrar_auditoria
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -103,6 +103,7 @@ def salvar():
         or "Obrigado pela preferência. Volte sempre."
     )
 
+    registrar_auditoria("Alteração de configurações", f"Loja: {cfg.nome_loja} · Cor: {cfg.cor_primaria}")
     db.session.commit()
     flash("Configurações da loja salvas.", "sucesso")
     return redirect(url_for("admin.index"))
@@ -129,6 +130,7 @@ def popular_exemplos():
         db.session.add(produto)
         criados += 1
 
+    registrar_auditoria("Alteração de configurações", f"Loja: {cfg.nome_loja} · Cor: {cfg.cor_primaria}")
     db.session.commit()
     if criados:
         flash(f"{criados} produtos de exemplo adicionados ao catálogo.", "sucesso")
@@ -152,6 +154,7 @@ def alternar_preferencia():
             cfg.cor_primaria = cor
             cfg.tema_paleta = "custom"
 
+    registrar_auditoria("Alteração de configurações", f"Loja: {cfg.nome_loja} · Cor: {cfg.cor_primaria}")
     db.session.commit()
     return jsonify(
         {

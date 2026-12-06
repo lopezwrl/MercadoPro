@@ -181,7 +181,19 @@ html[data-rail="compacta"] .user-chip,
 html[data-rail="compacta"] .register-pill span:last-child,
 html[data-rail="compacta"] .clock-chip{ display:none; }
 html[data-rail="compacta"] .rail__link{ justify-content:center; padding:10px; }
+html[data-rail="compacta"] .rail__search-btn span,
+html[data-rail="compacta"] .rail__search-btn kbd{ display:none; }
+html[data-rail="compacta"] .rail__search-btn{ justify-content:center; padding:10px; }
 html[data-rail="compacta"] .rail__tools{ grid-template-columns:1fr; }
+
+.rail__search-btn{
+  display:flex; align-items:center; gap:8px; width:100%;
+  padding:8px 10px; margin-bottom:6px; border-radius:var(--radius-md);
+  border:1px solid var(--border); background:var(--surface-muted);
+  color:var(--text-500); font-size:13px; font-weight:600; cursor:pointer;
+}
+.rail__search-btn:hover{ border-color:var(--brand); color:var(--text-900); }
+.rail__search-btn kbd{ margin-left:auto; font-size:10px; }
 
 .rail__mark{
   width:36px; height:36px; border-radius:var(--radius-md);
@@ -520,6 +532,8 @@ html[data-rail="compacta"] .rail__tools{ grid-template-columns:1fr; }
 .qty-control button:hover{ background:var(--surface-hover); }
 .qty-control input{ width:42px; height:30px; border:none; text-align:center; font-family:var(--font-num); font-weight:600; font-size:13px; background:var(--surface); color:var(--text-900); }
 .cart-item__preco, .cart-item__subtotal{ font-family:var(--font-num); text-align:right; font-size:13px; }
+.cart-item--rich{ grid-template-columns:1fr 114px 86px 92px 32px; }
+.cart-item__desc .input{ padding:5px 7px; font-size:12px; text-align:right; }
 .cart-item__subtotal{ font-weight:700; color:var(--text-900); }
 .cart-item__remove{ background:none; border:none; color:var(--text-500); cursor:pointer; font-size:18px; width:30px; height:30px; border-radius:var(--radius-sm); }
 .cart-item__remove:hover{ background:var(--danger-bg); color:var(--danger); }
@@ -708,6 +722,15 @@ kbd{ background:var(--surface); border:1px solid var(--border-strong); border-ra
   font-size:12px; font-weight:600; color:var(--text-700);
 }
 .drawer-link:hover{ border-color:var(--brand); color:var(--brand); }
+
+.cmd-group{ margin-bottom:12px; }
+.cmd-group strong{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-500); margin-bottom:6px; }
+.cmd-item{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:9px 10px; border-radius:var(--radius-sm); font-size:13.5px; font-weight:600;
+}
+.cmd-item:hover{ background:var(--brand-soft); color:var(--brand); }
+.cmd-item small{ font-size:12px; color:var(--text-500); font-weight:400; }
 
 @media (min-width: 1121px){
   .pdv-layout{

@@ -15,6 +15,7 @@ class Cliente(db.Model):
     documento = db.Column(db.String(40), nullable=True)
     limite_credito = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     saldo_devedor = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    credito_loja = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     observacao = db.Column(db.String(255), nullable=True)
     ativo = db.Column(db.Boolean, nullable=False, default=True)
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
@@ -37,6 +38,7 @@ class Cliente(db.Model):
             "documento": self.documento or "",
             "limite_credito": float(self.limite_credito),
             "saldo_devedor": float(self.saldo_devedor),
+            "credito_loja": float(self.credito_loja or 0),
             "ativo": self.ativo,
         }
 

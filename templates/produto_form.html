@@ -62,13 +62,24 @@
       </div>
 
       <div class="form-field">
-        <label for="estoque">Estoque atual</label>
-        <input class="input input-num" type="number" min="0" id="estoque" name="estoque"
+        <label for="qtd_atacado">Qtd mínima atacado (0 = desativado)</label>
+        <input class="input input-num" type="number" step="any" min="0" id="qtd_atacado" name="qtd_atacado"
+               value="{{ dados.qtd_atacado if dados and dados.qtd_atacado else 0 }}">
+      </div>
+      <div class="form-field">
+        <label for="preco_atacado">Preço atacado (R$)</label>
+        <input class="input input-num" type="text" id="preco_atacado" name="preco_atacado"
+               value="{{ '%.2f'|format(dados.preco_atacado|float) if dados and dados.preco_atacado else '0.00' }}">
+      </div>
+
+      <div class="form-field">
+        <label for="estoque">Estoque atual (aceita fração, ex.: 2.5)</label>
+        <input class="input input-num" type="number" step="any" min="0" id="estoque" name="estoque"
                value="{{ dados.estoque if dados else 0 }}">
       </div>
       <div class="form-field">
         <label for="estoque_minimo">Estoque mínimo</label>
-        <input class="input input-num" type="number" min="0" id="estoque_minimo" name="estoque_minimo"
+        <input class="input input-num" type="number" step="any" min="0" id="estoque_minimo" name="estoque_minimo"
                value="{{ dados.estoque_minimo if dados else config_loja.estoque_minimo_padrao }}">
         <span class="field-hint">Abaixo deste valor, o produto entra no alerta de estoque baixo.</span>
       </div>

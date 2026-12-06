@@ -78,7 +78,7 @@
             <td class="col-num col-right">{{ p.preco_custo | moeda }}</td>
             <td class="col-num col-right cell-primary">{{ p.preco_venda | moeda }}</td>
             <td class="col-center">
-              <span class="col-num">{{ p.estoque }} {{ p.unidade }}</span>
+              <span class="col-num">{{ p.estoque | qtd }} {{ p.unidade }}</span>
               {% if p.estoque_baixo and p.ativo %}
                 <div><span class="badge badge-warning" style="margin-top:4px;">Estoque baixo</span></div>
               {% endif %}
@@ -141,8 +141,8 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="ajuste-qtd">Quantidade</label>
-            <input class="input input-num" type="number" min="0" id="ajuste-qtd" name="quantidade" required>
+            <label for="ajuste-qtd">Quantidade (aceita fração)</label>
+            <input class="input input-num" type="number" step="any" min="0" id="ajuste-qtd" name="quantidade" required>
           </div>
           <div class="form-field span-2">
             <label for="ajuste-obs">Observação</label>

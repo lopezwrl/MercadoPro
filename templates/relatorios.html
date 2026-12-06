@@ -27,26 +27,31 @@
   <button type="submit" class="btn btn-secondary">Aplicar datas</button>
 </form>
 
-<section class="metrics-strip">
+<section class="metrics-strip" style="grid-template-columns:repeat(5, minmax(0, 1fr));">
   <div class="metric-cell">
     <span class="metric-cell__label">Faturamento bruto</span>
     <span class="metric-cell__value">{{ faturamento | moeda }}</span>
     <span class="metric-cell__sub">{{ qtd_vendas }} venda(s) · Desc.: {{ descontos | moeda }}</span>
   </div>
   <div class="metric-cell">
-    <span class="metric-cell__label">Custo dos produtos</span>
+    <span class="metric-cell__label">Custo produtos</span>
     <span class="metric-cell__value">{{ custo_mercadorias | moeda }}</span>
-    <span class="metric-cell__sub">Base preço de custo</span>
+    <span class="metric-cell__sub">Taxas cartão: {{ taxas | moeda }}</span>
   </div>
   <div class="metric-cell">
-    <span class="metric-cell__label">Taxas de cartão</span>
-    <span class="metric-cell__value">{{ taxas | moeda }}</span>
-    <span class="metric-cell__sub">Débito e crédito</span>
-  </div>
-  <div class="metric-cell">
-    <span class="metric-cell__label">Lucro líquido estimado</span>
-    <span class="metric-cell__value {{ 'text-success' if lucro_liquido >= 0 else 'text-danger' }}">{{ lucro_liquido | moeda }}</span>
+    <span class="metric-cell__label">Lucro operacional</span>
+    <span class="metric-cell__value">{{ lucro_liquido | moeda }}</span>
     <span class="metric-cell__sub">Após custo e taxas</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Despesas pagas</span>
+    <span class="metric-cell__value text-danger">{{ total_despesas | moeda }}</span>
+    <a href="{{ url_for('despesas.listar') }}" class="metric-cell__sub">Ver contas a pagar</a>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Resultado (DRE)</span>
+    <span class="metric-cell__value {{ 'text-success' if resultado_dre >= 0 else 'text-danger' }}">{{ resultado_dre | moeda }}</span>
+    <span class="metric-cell__sub">Lucro menos despesas</span>
   </div>
 </section>
 

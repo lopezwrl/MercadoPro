@@ -48,7 +48,7 @@ class ItemCompra(db.Model):
     compra_id = db.Column(db.Integer, db.ForeignKey("compras_lote.id"), nullable=False)
     produto_id = db.Column(db.Integer, db.ForeignKey("produtos.id"), nullable=False)
     nome_produto = db.Column(db.String(120), nullable=False)
-    quantidade = db.Column(db.Integer, nullable=False)
+    quantidade = db.Column(db.Numeric(10, 3), nullable=False)
     custo_unitario = db.Column(db.Numeric(10, 2), nullable=False)
     subtotal = db.Column(db.Numeric(10, 2), nullable=False)
 

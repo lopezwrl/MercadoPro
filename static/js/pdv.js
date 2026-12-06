@@ -1,7 +1,8 @@
 /**
  * pdv.js
- * Ponto de Venda: busca, bipagem contínua por código, catálogo rápido por categoria,
- * pagamento simples ou misto, fiado com cliente, cálculo de troco e cupom/WhatsApp.
+ * Ponto de Venda: busca, bipagem contínua, catálogo rápido por categoria,
+ * quantidade fracionada (kg/m/l), preço atacado automático, desconto por item,
+ * orçamento, pagamento simples/misto/fiado/vale-troca, cupom e WhatsApp.
  */
 (function () {
   "use strict";
@@ -23,6 +24,7 @@
   };
 
   const carrinho = [];
+  let orcamentoIdAtivo = null;
   const primeiroPgto = document.querySelector(".payment-method.is-active");
   let formaPagamento = primeiroPgto ? primeiroPgto.getAttribute("data-forma") : "dinheiro";
   let modoMisto = false;
@@ -35,6 +37,7 @@
   const carrinhoVazioEl = document.getElementById("carrinho-vazio");
   const contadorItensEl = document.getElementById("contador-itens");
   const selectCliente = document.getElementById("pdv-cliente");
+  const badgeVale = document.getElementById("badge-vale-cliente");
 
   const campoDesconto = document.getElementById("campo-desconto");
   const elSubtotal = document.getElementById("valor-subtotal");
@@ -56,6 +59,7 @@
   const trocoValor = document.getElementById("troco-valor");
 
   const btnFinalizar = document.getElementById("btn-finalizar-venda");
+  const btnSalvarOrc = document.getElementById("btn-salvar-orcamento");
   const modalRecibo = document.getElementById("modal-recibo");
   const reciboConteudo = document.getElementById("recibo-conteudo");
   const btnNovaVenda = document.getElementById("btn-nova-venda");
@@ -71,6 +75,26 @@
   function parseNumero(str) {
     const val = parseFloat(String(str || "0").replace(",", "."));
     return isNaN(val) ? 0 : val;
+  }
+
+  function round3(n) {
+    return Math.round(n * 1000) / 1000;
+  }
+
+  function formatarQtd(n) {
+    return String(round3(n)).replace(".", ",");
+  }
+
+  function precoEfetivo(item) {
+    if (item.qtd_atacado > 0 && item.preco_atacado > 0 && item.quantidade >= item.qtd_atacado) {
+      return item.preco_atacado;
+    }
+    return item.preco_unitario;
+  }
+
+  function subtotalItem(item) {
+    const bruto = precoEfetivo(item) * item.quantidade;
+    return Math.max(0, bruto - (item.desconto_item || 0));
   }
 
   // ------------------------------------------------------------------
@@ -95,7 +119,7 @@
           return `
             <button type="button" class="pdv-tile ${baixo ? "is-low" : ""}" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
               <strong>${escapeHtml(p.nome)}</strong>
-              <small>${escapeHtml(p.codigo)} · Est: ${p.estoque} ${escapeHtml(p.unidade)}</small>
+              <small>${escapeHtml(p.codigo)} · Est: ${formatarQtd(p.estoque)} ${escapeHtml(p.unidade)}</small>
               <span class="pdv-tile__price">${formatarMoeda(p.preco_venda)}</span>
             </button>
           `;
@@ -172,7 +196,7 @@
           <button type="button" class="pdv-result-item" data-indice="${indice}" ${semEstoque ? "disabled" : ""}>
             <div class="pdv-result-item__info">
               <strong>${escapeHtml(produto.nome)}</strong>
-              <span>Cód. ${escapeHtml(produto.codigo)} · Estoque: ${produto.estoque} ${escapeHtml(produto.unidade)}</span>
+              <span>Cód. ${escapeHtml(produto.codigo)} · Estoque: ${formatarQtd(produto.estoque)} ${escapeHtml(produto.unidade)}</span>
             </div>
             <div class="pdv-result-item__preco">${formatarMoeda(produto.preco_venda)}</div>
           </button>
@@ -239,25 +263,29 @@
   });
 
   // ------------------------------------------------------------------
-  // Carrinho
+  // Carrinho (suporta frações, atacado e desconto por item)
   // ------------------------------------------------------------------
-  function adicionarAoCarrinho(produto) {
+  function adicionarAoCarrinho(produto, qtdInicial = 1, descInicial = 0) {
     const existente = carrinho.find((i) => i.produto_id === produto.id);
     if (existente) {
-      if (!permitirSemEstoque && existente.quantidade + 1 > produto.estoque) {
-        window.Loja.toast(`Estoque insuficiente. Disponível: ${produto.estoque} ${produto.unidade}.`, "erro");
+      const novaQtd = round3(existente.quantidade + qtdInicial);
+      if (!permitirSemEstoque && novaQtd > existente.estoque_disponivel) {
+        window.Loja.toast(`Estoque insuficiente. Disponível: ${formatarQtd(existente.estoque_disponivel)} ${existente.unidade}.`, "erro");
         return;
       }
-      existente.quantidade += 1;
+      existente.quantidade = novaQtd;
     } else {
       carrinho.push({
-        produto_id: produto.id,
-        codigo: produto.codigo,
+        produto_id: produto.id || produto.produto_id,
+        codigo: produto.codigo || "",
         nome: produto.nome,
-        unidade: produto.unidade,
-        preco_unitario: produto.preco_venda,
-        estoque_disponivel: produto.estoque,
-        quantidade: 1,
+        unidade: produto.unidade || "UN",
+        preco_unitario: Number(produto.preco_venda),
+        qtd_atacado: Number(produto.qtd_atacado || 0),
+        preco_atacado: Number(produto.preco_atacado || 0),
+        estoque_disponivel: Number(produto.estoque || 0),
+        quantidade: round3(qtdInicial),
+        desconto_item: Number(descInicial || 0),
       });
     }
     renderizarCarrinho();
@@ -266,13 +294,13 @@
   function alterarQuantidade(produtoId, delta) {
     const item = carrinho.find((i) => i.produto_id === produtoId);
     if (!item) return;
-    const nova = item.quantidade + delta;
+    const nova = round3(item.quantidade + delta);
     if (nova <= 0) {
       removerDoCarrinho(produtoId);
       return;
     }
     if (!permitirSemEstoque && nova > item.estoque_disponivel) {
-      window.Loja.toast(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`, "erro");
+      window.Loja.toast(`Estoque insuficiente. Disponível: ${formatarQtd(item.estoque_disponivel)} ${item.unidade}.`, "erro");
       return;
     }
     item.quantidade = nova;
@@ -282,13 +310,24 @@
   function definirQuantidade(produtoId, valor) {
     const item = carrinho.find((i) => i.produto_id === produtoId);
     if (!item) return;
-    let qtd = parseInt(valor, 10);
-    if (isNaN(qtd) || qtd <= 0) qtd = 1;
+    let qtd = round3(parseNumero(valor));
+    if (qtd <= 0) qtd = 1;
     if (!permitirSemEstoque && qtd > item.estoque_disponivel) {
       qtd = item.estoque_disponivel;
-      window.Loja.toast(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`, "erro");
+      window.Loja.toast(`Estoque insuficiente. Disponível: ${formatarQtd(item.estoque_disponivel)} ${item.unidade}.`, "erro");
     }
     item.quantidade = qtd;
+    renderizarCarrinho();
+  }
+
+  function definirDescontoItem(produtoId, valor) {
+    const item = carrinho.find((i) => i.produto_id === produtoId);
+    if (!item) return;
+    const bruto = precoEfetivo(item) * item.quantidade;
+    let d = parseNumero(valor);
+    if (d < 0) d = 0;
+    if (d > bruto) d = bruto;
+    item.desconto_item = d;
     renderizarCarrinho();
   }
 
@@ -305,23 +344,30 @@
     } else {
       carrinhoVazioEl.style.display = "none";
       listaCarrinhoEl.innerHTML = carrinho
-        .map(
-          (item) => `
-        <div class="cart-item" data-produto-id="${item.produto_id}">
+        .map((item) => {
+          const preco = precoEfetivo(item);
+          const emAtacado = preco !== item.preco_unitario;
+          return `
+        <div class="cart-item cart-item--rich" data-produto-id="${item.produto_id}">
           <div>
-            <div class="cart-item__nome">${escapeHtml(item.nome)}</div>
-            <div class="cart-item__codigo">Cód. ${escapeHtml(item.codigo)} · ${formatarMoeda(item.preco_unitario)} / ${escapeHtml(item.unidade)}</div>
+            <div class="cart-item__nome">
+              ${escapeHtml(item.nome)}
+              ${emAtacado ? '<span class="badge badge-brand">Atacado</span>' : ""}
+            </div>
+            <div class="cart-item__codigo">${formatarMoeda(preco)} / ${escapeHtml(item.unidade)}</div>
           </div>
           <div class="qty-control">
             <button type="button" data-acao="menos" aria-label="Diminuir quantidade">−</button>
-            <input type="text" inputmode="numeric" value="${item.quantidade}" data-acao="definir" aria-label="Quantidade de ${escapeHtml(item.nome)}">
+            <input type="text" inputmode="decimal" value="${formatarQtd(item.quantidade)}" data-acao="definir" aria-label="Quantidade de ${escapeHtml(item.nome)}">
             <button type="button" data-acao="mais" aria-label="Aumentar quantidade">+</button>
           </div>
-          <div class="cart-item__preco">${formatarMoeda(item.preco_unitario)}</div>
-          <div class="cart-item__subtotal">${formatarMoeda(item.preco_unitario * item.quantidade)}</div>
+          <div class="cart-item__desc">
+            <input type="text" inputmode="decimal" class="input input-num" value="${item.desconto_item ? item.desconto_item.toFixed(2).replace(".", ",") : ""}" placeholder="Desc R$" data-acao="desconto" aria-label="Desconto em ${escapeHtml(item.nome)}">
+          </div>
+          <div class="cart-item__subtotal">${formatarMoeda(subtotalItem(item))}</div>
           <button type="button" class="cart-item__remove" data-acao="remover" aria-label="Remover ${escapeHtml(item.nome)}">&times;</button>
-        </div>`
-        )
+        </div>`;
+        })
         .join("");
 
       listaCarrinhoEl.querySelectorAll(".cart-item").forEach((linha) => {
@@ -330,18 +376,19 @@
         linha.querySelector('[data-acao="mais"]').addEventListener("click", () => alterarQuantidade(pid, 1));
         linha.querySelector('[data-acao="remover"]').addEventListener("click", () => removerDoCarrinho(pid));
         linha.querySelector('[data-acao="definir"]').addEventListener("change", (e) => definirQuantidade(pid, e.target.value));
+        linha.querySelector('[data-acao="desconto"]').addEventListener("change", (e) => definirDescontoItem(pid, e.target.value));
       });
     }
 
-    contadorItensEl.textContent = carrinho.reduce((s, i) => s + i.quantidade, 0);
+    contadorItensEl.textContent = carrinho.length;
     atualizarTotais();
   }
 
   // ------------------------------------------------------------------
-  // Totais, pagamento simples/misto e troco
+  // Totais, pagamento simples/misto, vale-troca e troco
   // ------------------------------------------------------------------
   function obterSubtotal() {
-    return carrinho.reduce((s, item) => s + item.preco_unitario * item.quantidade, 0);
+    return carrinho.reduce((s, item) => s + subtotalItem(item), 0);
   }
   function obterDesconto() {
     const v = parseNumero(campoDesconto.value);
@@ -349,6 +396,18 @@
   }
   function obterTotal() {
     return Math.max(0, obterSubtotal() - obterDesconto());
+  }
+
+  function atualizarBadgeValeCliente() {
+    if (!selectCliente || !badgeVale) return;
+    const opt = selectCliente.options[selectCliente.selectedIndex];
+    const vale = opt ? parseFloat(opt.dataset.vale || "0") : 0;
+    if (vale > 0) {
+      badgeVale.textContent = `Vale-troca disponível: ${formatarMoeda(vale)}`;
+      badgeVale.style.display = "block";
+    } else {
+      badgeVale.style.display = "none";
+    }
   }
 
   function atualizarTotais() {
@@ -359,7 +418,10 @@
   }
 
   campoDesconto.addEventListener("input", atualizarTotais);
-  selectCliente.addEventListener("change", atualizarEstadoBotaoFinalizar);
+  selectCliente.addEventListener("change", () => {
+    atualizarBadgeValeCliente();
+    atualizarEstadoBotaoFinalizar();
+  });
 
   function atualizarTroco() {
     const total = obterTotal();
@@ -385,7 +447,9 @@
     if (formaPagamento !== "dinheiro") {
       trocoBox.classList.remove("is-erro");
       trocoBox.classList.add("is-ok");
-      trocoLabel.textContent = formaPagamento === "fiado" ? "Lançar no Fiado" : "Pagamento exato";
+      trocoLabel.textContent = formaPagamento === "fiado"
+        ? "Lançar no Fiado"
+        : (formaPagamento === "vale_troca" ? "Usar Vale-troca" : "Pagamento exato");
       trocoValor.textContent = formatarMoeda(total);
       return;
     }
@@ -438,7 +502,7 @@
       blocoSimples.style.display = modoMisto ? "none" : "block";
       blocoMisto.style.display = modoMisto ? "block" : "none";
       if (modoMisto && !mistoValor1.value) {
-        const metade = (obterTotal() / 2);
+        const metade = obterTotal() / 2;
         mistoValor1.value = metade.toFixed(2).replace(".", ",");
         mistoValor2.value = Math.max(0, obterTotal() - metade).toFixed(2).replace(".", ",");
       }
@@ -474,17 +538,19 @@
 
   function atualizarEstadoBotaoFinalizar() {
     let ok = carrinho.length > 0;
+    if (btnSalvarOrc) btnSalvarOrc.disabled = !ok;
+
     const total = obterTotal();
     const temCliente = Boolean(selectCliente && selectCliente.value);
 
     if (ok && modoMisto) {
       const v1 = parseNumero(mistoValor1.value);
       const v2 = parseNumero(mistoValor2.value);
-      const usaFiado = mistoForma1.value === "fiado" || mistoForma2.value === "fiado";
-      ok = v1 > 0 && v2 > 0 && (v1 + v2) + 0.001 >= total && (!usaFiado || temCliente);
+      const precisaCliente = ["fiado", "vale_troca"].includes(mistoForma1.value) || ["fiado", "vale_troca"].includes(mistoForma2.value);
+      ok = v1 > 0 && v2 > 0 && (v1 + v2) + 0.001 >= total && (!precisaCliente || temCliente);
     } else if (ok && formaPagamento === "dinheiro") {
       ok = campoRecebido.value.trim() !== "" && parseNumero(campoRecebido.value) + 0.001 >= total;
-    } else if (ok && formaPagamento === "fiado") {
+    } else if (ok && (formaPagamento === "fiado" || formaPagamento === "vale_troca")) {
       ok = temCliente;
     }
 
@@ -492,8 +558,36 @@
   }
 
   // ------------------------------------------------------------------
-  // Finalizar venda e recibo + WhatsApp
+  // Salvar Orçamento & Finalizar Venda
   // ------------------------------------------------------------------
+  if (btnSalvarOrc) {
+    btnSalvarOrc.addEventListener("click", async () => {
+      if (carrinho.length === 0) return;
+      btnSalvarOrc.disabled = true;
+      const resp = await fetch("/orcamentos/salvar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itens: carrinho.map((i) => ({
+            produto_id: i.produto_id,
+            quantidade: i.quantidade,
+            desconto_item: i.desconto_item || 0,
+          })),
+          desconto: obterDesconto(),
+          cliente_id: selectCliente && selectCliente.value ? Number(selectCliente.value) : null,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.erro) {
+        window.Loja.toast(data.erro || "Erro ao salvar orçamento.", "erro");
+        btnSalvarOrc.disabled = false;
+        return;
+      }
+      window.Loja.toast(`Orçamento ${data.numero} salvo.`, "sucesso");
+      resetarVenda();
+    });
+  }
+
   async function finalizarVenda() {
     if (btnFinalizar.disabled || carrinho.length === 0) return;
 
@@ -501,9 +595,14 @@
     btnFinalizar.textContent = "Processando...";
 
     const payload = {
-      itens: carrinho.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade })),
+      itens: carrinho.map((i) => ({
+        produto_id: i.produto_id,
+        quantidade: i.quantidade,
+        desconto_item: i.desconto_item || 0,
+      })),
       desconto: obterDesconto(),
       cliente_id: selectCliente && selectCliente.value ? Number(selectCliente.value) : null,
+      orcamento_id: orcamentoIdAtivo,
       forma_pagamento: modoMisto ? "misto" : formaPagamento,
       valor_recebido: !modoMisto && formaPagamento === "dinheiro" ? parseNumero(campoRecebido.value) : null,
       pagamentos: modoMisto
@@ -544,7 +643,7 @@
       .map(
         (item) => `
         <div class="receipt__row">
-          <span>${item.quantidade}x ${escapeHtml(item.nome_produto)}</span>
+          <span>${formatarQtd(item.quantidade)}x ${escapeHtml(item.nome_produto)}</span>
           <span>${formatarMoeda(item.subtotal)}</span>
         </div>`
       )
@@ -587,11 +686,10 @@
     `;
 
     if (btnWhatsapp) {
-      const itensTxt = venda.itens.map((i) => `- ${i.quantidade}x ${i.nome_produto}: ${formatarMoeda(i.subtotal)}`).join("\n");
+      const itensTxt = venda.itens.map((i) => `- ${formatarQtd(i.quantidade)}x ${i.nome_produto}: ${formatarMoeda(i.subtotal)}`).join("\n");
       const msg = `*${lojaMeta.nome}*\nComprovante ${venda.numero} (${venda.data_hora})\n\n${itensTxt}\n\n*Total: ${formatarMoeda(venda.total)}*\n${lojaMeta.msg}`;
       const fone = (venda.cliente_telefone || "").replace(/\D/g, "");
-      const prefixo = fone ? `https://wa.me/55${fone}` : "https://wa.me/";
-      btnWhatsapp.href = `${prefixo}?text=${encodeURIComponent(msg)}`;
+      btnWhatsapp.href = `${fone ? "https://wa.me/55" + fone : "https://wa.me/"}?text=${encodeURIComponent(msg)}`;
     }
 
     modalRecibo.classList.add("is-open");
@@ -604,26 +702,27 @@
       debito: "Débito",
       credito: "Crédito",
       fiado: "Fiado / Prazo",
+      vale_troca: "Vale-troca",
       misto: "Misto",
     }[forma] || forma;
   }
 
   function resetarVenda() {
     carrinho.length = 0;
+    orcamentoIdAtivo = null;
     campoDesconto.value = "0";
     campoRecebido.value = "";
     if (mistoValor1) mistoValor1.value = "";
     if (mistoValor2) mistoValor2.value = "";
     if (selectCliente) selectCliente.value = "";
+    atualizarBadgeValeCliente();
     renderizarCarrinho();
     btnFinalizar.textContent = "Finalizar venda (F4)";
     const abaAtiva = document.querySelector(".pdv-cat-tab.is-active");
     carregarGradeRapida(abaAtiva ? abaAtiva.getAttribute("data-categoria") || "" : "");
   }
 
-  if (btnImprimirRecibo) {
-    btnImprimirRecibo.addEventListener("click", () => window.print());
-  }
+  if (btnImprimirRecibo) btnImprimirRecibo.addEventListener("click", () => window.print());
   btnFinalizar.addEventListener("click", finalizarVenda);
   btnNovaVenda.addEventListener("click", () => {
     modalRecibo.classList.remove("is-open");
@@ -650,6 +749,17 @@
     return div.innerHTML;
   }
 
-  renderizarCarrinho();
+  // Pré-carrega orçamento se vier de /orcamentos
+  if (window.PDV_ORCAMENTO_INICIAL) {
+    const orc = window.PDV_ORCAMENTO_INICIAL;
+    orcamentoIdAtivo = orc.orcamento_id;
+    if (orc.cliente_id && selectCliente) selectCliente.value = String(orc.cliente_id);
+    if (orc.desconto) campoDesconto.value = String(orc.desconto).replace(".", ",");
+    (orc.itens || []).forEach((it) => adicionarAoCarrinho(it, it.quantidade, it.desconto_item));
+    atualizarBadgeValeCliente();
+    window.Loja.toast(`Orçamento ${orc.numero} carregado no PDV.`, "info");
+  } else {
+    renderizarCarrinho();
+  }
   campoBusca.focus();
 })();

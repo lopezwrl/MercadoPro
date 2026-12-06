@@ -47,7 +47,7 @@
         <div class="form-field" style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
           <div>
             <label for="cmp-qtd">Qtd</label>
-            <input type="number" id="cmp-qtd" class="input input-num" min="1" value="1">
+            <input type="number" id="cmp-qtd" class="input input-num" step="any" min="0.001" value="1">
           </div>
           <div>
             <label for="cmp-custo">Custo unit. (R$)</label>
@@ -242,7 +242,7 @@
 
     btnAdd.addEventListener("click", () => {
       if (!selProd || !selProd.value) return;
-      const qtd = parseInt(inpQtd.value, 10);
+      const qtd = parseFloat((inpQtd.value || "0").replace(",", "."));
       const custo = parseFloat((inpCusto.value || "0").replace(",", "."));
       if (isNaN(qtd) || qtd <= 0 || isNaN(custo) || custo < 0) {
         alert("Informe quantidade e custo válidos.");

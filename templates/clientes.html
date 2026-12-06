@@ -56,6 +56,7 @@
             <th>Cliente</th>
             <th>Telefone</th>
             <th class="col-right">Limite</th>
+            <th class="col-right">Vale-troca</th>
             <th class="col-right">Saldo devedor</th>
             <th class="col-right">Ações</th>
           </tr>
@@ -69,6 +70,9 @@
             </td>
             <td class="col-num">{{ c.telefone or '—' }}</td>
             <td class="col-num col-right">{{ (c.limite_credito | moeda) if c.limite_credito > 0 else 'Livre' }}</td>
+            <td class="col-num col-right {{ 'text-success cell-primary' if c.credito_loja and c.credito_loja > 0 else 'text-muted' }}">
+              {{ (c.credito_loja or 0) | moeda }}
+            </td>
             <td class="col-num col-right {{ 'text-danger cell-primary' if c.saldo_devedor > 0 else 'text-muted' }}">
               {{ c.saldo_devedor | moeda }}
             </td>

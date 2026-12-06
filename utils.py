@@ -34,6 +34,36 @@ def para_decimal(valor, padrao="0.00"):
     return d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def para_quantidade(valor, padrao="0.000"):
+    """Converte entrada numérica em Decimal seguro com até 3 casas decimais."""
+    if valor is None or valor == "":
+        valor = padrao
+    try:
+        if isinstance(valor, str):
+            valor = valor.strip()
+            if "," in valor:
+                valor = valor.replace(".", "").replace(",", ".")
+        d = Decimal(str(valor))
+    except (InvalidOperation, ValueError, TypeError):
+        d = Decimal(padrao)
+    return d.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+
+
+def gerar_numero_orcamento():
+    """Gera um número sequencial legível para orçamento, ex.: ORC-20261205-0001."""
+    from models.orcamento import Orcamento
+
+    hoje = datetime.utcnow().strftime("%Y%m%d")
+    prefixo = f"ORC-{hoje}-"
+    ultimo = (
+        Orcamento.query.filter(Orcamento.numero.like(f"{prefixo}%"))
+        .order_by(Orcamento.id.desc())
+        .first()
+    )
+    sequencial = int(ultimo.numero.split("-")[-1]) + 1 if ultimo else 1
+    return f"{prefixo}{sequencial:04d}"
+
+
 def gerar_numero_venda():
     """Gera um número sequencial e legível para a venda, ex.: VD-20260918-0001."""
     hoje = datetime.utcnow().strftime("%Y%m%d")
@@ -85,3 +115,18 @@ def admin_requerido(fn):
         return fn(*args, **kwargs)
 
     return wrapper
+
+
+def registrar_auditoria(acao, detalhes=""):
+    """Registra um evento de auditoria com o usuário autenticado atual."""
+    from models.auditoria import AuditoriaLog
+
+    usuario = obter_usuario_atual()
+    db.session.add(
+        AuditoriaLog(
+            usuario_id=usuario.id if usuario else None,
+            usuario_nome=usuario.nome if usuario else "Sistema",
+            acao=acao[:80],
+            detalhes=(detalhes or "")[:300],
+        )
+    )

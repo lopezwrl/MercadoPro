@@ -10,7 +10,7 @@ class Venda(db.Model):
 
     __tablename__ = "vendas"
 
-    FORMAS_PAGAMENTO = ("dinheiro", "pix", "debito", "credito", "fiado", "misto")
+    FORMAS_PAGAMENTO = ("dinheiro", "pix", "debito", "credito", "fiado", "vale_troca", "misto")
     STATUS = ("concluida", "cancelada")
 
     id = db.Column(db.Integer, primary_key=True)
@@ -94,8 +94,9 @@ class ItemVenda(db.Model):
     # Guardamos nome e preço no momento da venda: se o produto for
     # renomeado ou tiver o preço alterado depois, o histórico não muda.
     nome_produto = db.Column(db.String(120), nullable=False)
-    quantidade = db.Column(db.Integer, nullable=False)
+    quantidade = db.Column(db.Numeric(10, 3), nullable=False)
     preco_unitario = db.Column(db.Numeric(10, 2), nullable=False)
+    desconto_item = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     subtotal = db.Column(db.Numeric(10, 2), nullable=False)
 
     venda = db.relationship("Venda", back_populates="itens")
@@ -106,7 +107,8 @@ class ItemVenda(db.Model):
             "id": self.id,
             "produto_id": self.produto_id,
             "nome_produto": self.nome_produto,
-            "quantidade": self.quantidade,
+            "quantidade": float(self.quantidade),
             "preco_unitario": float(self.preco_unitario),
+            "desconto_item": float(self.desconto_item or 0),
             "subtotal": float(self.subtotal),
         }

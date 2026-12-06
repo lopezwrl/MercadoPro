@@ -2,7 +2,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 
 from models import db
 from models.usuario import Usuario
-from utils import admin_requerido, obter_usuario_atual
+from utils import admin_requerido, obter_usuario_atual, registrar_auditoria
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -74,6 +74,7 @@ def criar_usuario():
     u = Usuario(nome=nome, login=login_str, perfil=perfil, ativo=True)
     u.definir_pin(pin)
     db.session.add(u)
+    registrar_auditoria("Criação de usuário", f"{u.login} ({u.perfil})")
     db.session.commit()
     flash(f"Usuário '{u.nome}' criado.", "sucesso")
     return redirect(url_for("auth.listar_usuarios"))
@@ -88,6 +89,7 @@ def alterar_pin(usuario_id):
         flash("O PIN deve ter ao menos 4 caracteres.", "erro")
         return redirect(url_for("auth.listar_usuarios"))
     u.definir_pin(novo_pin)
+    registrar_auditoria("Alteração de PIN", f"Usuário {u.login}")
     db.session.commit()
     flash(f"PIN de '{u.nome}' atualizado.", "sucesso")
     return redirect(url_for("auth.listar_usuarios"))

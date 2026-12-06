@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoria{% endblock %}
+{% block cabecalho %}Registro de Auditoria{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Histórico de ações sensíveis realizadas pelos usuários</p>{% endblock %}
+
+{% block conteudo %}
+
+<form method="get" class="filter-bar">
+  <div class="form-field filter-bar__search">
+    <label for="q-aud">Filtrar por usuário, ação ou detalhe</label>
+    <input type="text" id="q-aud" name="q" class="input" value="{{ termo }}" placeholder="Ex.: Estorno, Estoque, Caixa...">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+</form>
+
+<div class="panel">
+  <div class="panel__body">
+    {% if logs %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Usuário</th>
+            <th>Ação</th>
+            <th>Detalhes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="col-num">{{ log.data_hora.strftime("%d/%m/%Y %H:%M:%S") }}</td>
+            <td class="cell-primary">{{ log.usuario_nome }}</td>
+            <td><span class="badge badge-brand">{{ log.acao }}</span></td>
+            <td>{{ log.detalhes or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty"><strong>Nenhum evento registrado ainda.</strong></div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

@@ -72,6 +72,7 @@
               <div style="display:flex; gap:6px; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="verDetalhesVenda({{ v.id }})">Detalhes</button>
                 {% if v.status == "concluida" and usuario_atual and usuario_atual.eh_admin %}
+                <button type="button" class="btn btn-ghost btn-sm" onclick="abrirTrocaVenda({{ v.id }}, '{{ v.numero }}', {{ v.cliente_id or 'null' }})">Troca</button>
                 <form method="post" action="{{ url_for('vendas.cancelar', venda_id=v.id) }}"
                       data-confirm-title="Estornar venda"
                       data-confirm="Cancelar a venda {{ v.numero }} e devolver os itens ao estoque?">
@@ -109,9 +110,102 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-troca-venda">
+  <div class="modal">
+    <div class="modal__header">
+      <h3 id="troca-titulo">Troca / devolução parcial</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <div class="modal__body">
+      <div id="troca-itens-lista" class="admin-form-stack">Carregando itens...</div>
+      <div class="form-grid mt-16">
+        <div class="form-field">
+          <label for="troca-destino">Destino do crédito</label>
+          <select id="troca-destino" class="input">
+            <option value="vale_troca">Gerar Vale-troca para cliente</option>
+            <option value="reembolso_dinheiro">Reembolso em dinheiro (caixa)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="troca-cliente">Cliente (para Vale-troca)</label>
+          <select id="troca-cliente" class="input">
+            <option value="">Selecione...</option>
+            {% for cli in clientes %}
+            <option value="{{ cli.id }}">{{ cli.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field span-2">
+          <label for="troca-obs">Observação</label>
+          <input type="text" id="troca-obs" class="input" placeholder="Ex.: Tamanho trocado, produto com avaria...">
+        </div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btn-confirmar-troca">Confirmar devolução</button>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
+<script>
+  let vendaTrocaAtual = null;
+
+  async function abrirTrocaVenda(vendaId, numero, clienteId) {
+    vendaTrocaAtual = vendaId;
+    document.getElementById("troca-titulo").textContent = `Troca parcial — ${numero}`;
+    document.getElementById("troca-cliente").value = clienteId || "";
+    const box = document.getElementById("troca-itens-lista");
+    box.innerHTML = "Carregando...";
+    document.getElementById("modal-troca-venda").classList.add("is-open");
+
+    const resp = await fetch(`/vendas/${vendaId}/detalhes`);
+    const v = await resp.json();
+    box.innerHTML = v.itens.map((it) => `
+      <div class="switch-card" style="justify-content:space-between; align-items:center;">
+        <div>
+          <strong>${it.nome_produto}</strong>
+          <span>Comprado: ${it.quantidade} · Subtotal: ${window.Loja.formatarMoeda(it.subtotal)}</span>
+        </div>
+        <div style="width:110px;">
+          <label style="font-size:11px;">Qtd devolver</label>
+          <input type="number" step="any" min="0" max="${it.quantidade}" value="0" data-troca-item="${it.id}" class="input input-num">
+        </div>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("btn-confirmar-troca").addEventListener("click", async () => {
+    const itens = [];
+    document.querySelectorAll("[data-troca-item]").forEach((inp) => {
+      const qtd = parseFloat((inp.value || "0").replace(",", "."));
+      if (qtd > 0) itens.push({ item_id: Number(inp.dataset.trocaItem), quantidade: qtd });
+    });
+    if (!itens.length) {
+      window.Loja.toast("Informe a quantidade de ao menos 1 item para devolver.", "erro");
+      return;
+    }
+    const resp = await fetch(`/vendas/${vendaTrocaAtual}/trocar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        itens: itens,
+        tipo_destino: document.getElementById("troca-destino").value,
+        cliente_id: document.getElementById("troca-cliente").value || null,
+        observacao: document.getElementById("troca-obs").value,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.erro) {
+      window.Loja.toast(data.erro || "Erro ao registrar troca.", "erro");
+      return;
+    }
+    window.location.reload();
+  });
+</script>
 <script>
   async function verDetalhesVenda(vendaId) {
     const modal = document.getElementById("modal-detalhes-venda");

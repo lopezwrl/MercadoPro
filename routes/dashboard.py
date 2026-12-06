@@ -1,10 +1,12 @@
 from datetime import datetime, date, timedelta
 
-from flask import Blueprint, render_template, current_app
+from flask import Blueprint, render_template, current_app, request, jsonify
+from sqlalchemy import or_
 
+from models.cliente import Cliente
 from models.produto import Produto
 from models.venda import Venda
-from utils import obter_caixa_aberto, para_decimal
+from utils import obter_caixa_aberto, para_decimal, obter_usuario_atual
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -111,3 +113,70 @@ def index():
         pagamentos_hoje=pagamentos_hoje,
         faturamento_7_dias=faturamento_7_dias,
     )
+
+
+@dashboard_bp.route("/api/busca-global")
+def busca_global():
+    termo = request.args.get("q", "").strip()
+    usuario = obter_usuario_atual()
+    eh_admin = bool(usuario and usuario.eh_admin)
+
+    telas = [
+        {"titulo": "Painel da Loja", "sub": "Resumo e indicadores", "url": "/"},
+        {"titulo": "PDV / Ponto de Venda", "sub": "Registrar venda ou orçamento", "url": "/pdv"},
+        {"titulo": "Produtos e Estoque", "sub": "Catálogo e ajustes", "url": "/produtos/"},
+        {"titulo": "Orçamentos", "sub": "Pré-vendas salvas", "url": "/orcamentos/"},
+        {"titulo": "Clientes e Fiado", "sub": "Contas a receber e vale-troca", "url": "/clientes/"},
+        {"titulo": "Histórico de Vendas", "sub": "Consultar cupons e trocas", "url": "/vendas"},
+        {"titulo": "Caixa", "sub": "Abertura, sangria e fechamento", "url": "/caixa/"},
+    ]
+    if eh_admin:
+        telas.extend([
+            {"titulo": "Compras e Fornecedores", "sub": "Entrada em lote", "url": "/compras/"},
+            {"titulo": "Contas a Pagar (Despesas)", "sub": "Despesas e vencimentos", "url": "/despesas/"},
+            {"titulo": "Relatórios e DRE", "sub": "Curva ABC e resultado líquido", "url": "/relatorios/"},
+            {"titulo": "Auditoria", "sub": "Log de ações dos usuários", "url": "/auditoria/"},
+            {"titulo": "Usuários e PINs", "sub": "Operadores e permissões", "url": "/usuarios"},
+            {"titulo": "Configurações / Admin", "sub": "Cor, catálogo e backup", "url": "/admin/"},
+        ])
+
+    q_lower = termo.lower()
+    telas_filtradas = [
+        t for t in telas
+        if not q_lower or q_lower in t["titulo"].lower() or q_lower in t["sub"].lower()
+    ][:6]
+
+    produtos = []
+    clientes = []
+    if len(termo) >= 1:
+        like = f"%{termo}%"
+        prods = (
+            Produto.query.filter(Produto.ativo.is_(True))
+            .filter(or_(Produto.nome.ilike(like), Produto.codigo.ilike(like)))
+            .limit(5)
+            .all()
+        )
+        produtos = [
+            {
+                "titulo": p.nome,
+                "sub": f"Cód. {p.codigo} · R$ {p.preco_venda:.2f}",
+                "url": f"/produtos/?q={p.codigo}",
+            }
+            for p in prods
+        ]
+        clis = (
+            Cliente.query.filter(Cliente.ativo.is_(True))
+            .filter(or_(Cliente.nome.ilike(like), Cliente.telefone.ilike(like)))
+            .limit(4)
+            .all()
+        )
+        clientes = [
+            {
+                "titulo": c.nome,
+                "sub": c.telefone or "Cliente cadastrado",
+                "url": f"/clientes/?q={c.nome}",
+            }
+            for c in clis
+        ]
+
+    return jsonify({"telas": telas_filtradas, "produtos": produtos, "clientes": clientes})

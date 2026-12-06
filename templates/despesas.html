@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Despesas{% endblock %}
+{% block cabecalho %}Contas a Pagar e Despesas{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Controle aluguel, energia, fornecedores e despesas operacionais para o DRE</p>{% endblock %}
+
+{% block acoes_topbar %}
+<button type="button" class="btn btn-primary" data-modal-open="modal-nova-despesa">
+  {{ svg_icon('plus', 'icon') }}
+  Nova despesa
+</button>
+{% endblock %}
+
+{% block conteudo %}
+
+<section class="metrics-strip" style="grid-template-columns:repeat(2, minmax(0, 1fr));">
+  <div class="metric-cell">
+    <span class="metric-cell__label">Contas em aberto</span>
+    <span class="metric-cell__value text-danger">{{ total_pendente | moeda }}</span>
+    <span class="metric-cell__sub">Pendentes de pagamento</span>
+  </div>
+  <div class="metric-cell">
+    <span class="metric-cell__label">Pago neste mês</span>
+    <span class="metric-cell__value">{{ total_pago_mes | moeda }}</span>
+    <span class="metric-cell__sub">Compõe o resultado líquido (DRE)</span>
+  </div>
+</section>
+
+<form method="get" class="filter-bar">
+  <div class="form-field">
+    <label for="desp-filtro">Exibir</label>
+    <select id="desp-filtro" name="filtro" class="input" onchange="this.form.submit()">
+      <option value="pendentes" {{ 'selected' if filtro == 'pendentes' }}>Pendentes</option>
+      <option value="pagas" {{ 'selected' if filtro == 'pagas' }}>Pagas</option>
+      <option value="todas" {{ 'selected' if filtro == 'todas' }}>Todas</option>
+    </select>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel__body">
+    {% if despesas %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Descrição</th>
+            <th>Categoria</th>
+            <th>Vencimento</th>
+            <th class="col-right">Valor</th>
+            <th class="col-center">Situação</th>
+            <th class="col-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in despesas %}
+          <tr>
+            <td>
+              <span class="cell-primary">{{ d.descricao }}</span>
+              {% if d.observacao %}<span class="cell-sub">{{ d.observacao }}</span>{% endif %}
+            </td>
+            <td><span class="badge badge-muted">{{ d.categoria }}</span></td>
+            <td class="col-num {{ 'text-danger' if not d.pago and d.vencimento < hoje }}">{{ d.vencimento.strftime("%d/%m/%Y") }}</td>
+            <td class="col-num col-right cell-primary">{{ d.valor | moeda }}</td>
+            <td class="col-center">
+              {% if d.pago %}
+                <span class="badge badge-success">Paga</span>
+              {% elif d.vencimento < hoje %}
+                <span class="badge badge-danger">Vencida</span>
+              {% else %}
+                <span class="badge badge-warning">Pendente</span>
+              {% endif %}
+            </td>
+            <td class="col-right">
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                {% if not d.pago %}
+                <form method="post" action="{{ url_for('despesas.pagar', despesa_id=d.id) }}" style="display:inline-flex; align-items:center; gap:6px;">
+                  <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Retirar da gaveta do caixa aberto">
+                    <input type="checkbox" name="saiu_do_caixa"> Caixa
+                  </label>
+                  <button type="submit" class="btn btn-success btn-sm">Pagar</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('despesas.excluir', despesa_id=d.id) }}"
+                      data-confirm-title="Excluir despesa"
+                      data-confirm="Remover a despesa '{{ d.descricao }}'?">
+                  <button type="submit" class="btn btn-ghost btn-sm">Excluir</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty"><strong>Nenhuma despesa encontrada nesta visualização.</strong></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-nova-despesa">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Nova conta / despesa</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('despesas.criar') }}">
+      <div class="modal__body">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="d-desc">Descrição *</label>
+            <input type="text" id="d-desc" name="descricao" class="input" placeholder="Ex.: Aluguel da loja, Conta de energia" required>
+          </div>
+          <div class="form-field">
+            <label for="d-cat">Categoria</label>
+            <select id="d-cat" name="categoria" class="input">
+              {% for cat in categorias %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="d-valor">Valor (R$) *</label>
+            <input type="text" id="d-valor" name="valor" class="input input-num" placeholder="0,00" required>
+          </div>
+          <div class="form-field">
+            <label for="d-venc">Vencimento</label>
+            <input type="date" id="d-venc" name="vencimento" class="input" value="{{ hoje.isoformat() }}">
+          </div>
+          <div class="form-field">
+            <label for="d-obs">Observação</label>
+            <input type="text" id="d-obs" name="observacao" class="input">
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Cadastrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

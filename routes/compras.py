@@ -6,7 +6,7 @@ from models import db
 from models.estoque import MovimentacaoEstoque
 from models.fornecedor import Fornecedor, CompraLote, ItemCompra
 from models.produto import Produto
-from utils import para_decimal, admin_requerido
+from utils import para_decimal, para_quantidade, admin_requerido, registrar_auditoria
 
 compras_bp = Blueprint("compras", __name__, url_prefix="/compras")
 
@@ -75,10 +75,7 @@ def registrar_lote():
         if not produto:
             db.session.rollback()
             return jsonify({"erro": "Produto inválido na lista."}), 400
-        try:
-            qtd = int(item.get("quantidade", 0))
-        except (TypeError, ValueError):
-            qtd = 0
+        qtd = para_quantidade(item.get("quantidade"))
         custo = para_decimal(item.get("custo_unitario"))
         if qtd <= 0 or custo < 0:
             db.session.rollback()
@@ -86,7 +83,7 @@ def registrar_lote():
 
         sub = para_decimal(custo * qtd)
         total += sub
-        saldo_ant = produto.estoque
+        saldo_ant = para_quantidade(produto.estoque)
         produto.estoque = saldo_ant + qtd
         if atualizar_custo and custo > 0:
             produto.preco_custo = custo
@@ -113,5 +110,6 @@ def registrar_lote():
         )
 
     compra.total = para_decimal(total)
+    registrar_auditoria("Compra em lote", f"Nota {numero_nota or compra.id} - Total R$ {compra.total:.2f}")
     db.session.commit()
     return jsonify({"sucesso": True, "compra_id": compra.id, "total": float(compra.total)})

@@ -19,3 +19,7 @@ from .estoque import MovimentacaoEstoque  # noqa: E402,F401
 from .usuario import Usuario  # noqa: E402,F401
 from .cliente import Cliente, MovimentacaoFiado  # noqa: E402,F401
 from .fornecedor import Fornecedor, CompraLote, ItemCompra  # noqa: E402,F401
+from .orcamento import Orcamento, ItemOrcamento  # noqa: E402,F401
+from .despesa import Despesa  # noqa: E402,F401
+from .auditoria import AuditoriaLog  # noqa: E402,F401
+from .troca import TrocaDevolucao, ItemTroca  # noqa: E402,F401

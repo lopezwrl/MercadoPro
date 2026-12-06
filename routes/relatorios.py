@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from flask import Blueprint, render_template, request
 
+from models.despesa import Despesa
 from models.produto import Produto
 from models.venda import Venda
 from utils import para_decimal, admin_requerido
@@ -66,6 +67,13 @@ def index():
 
     lucro_liquido = para_decimal(faturamento - custo_mercadorias - taxas)
 
+    despesas_pagas = Despesa.query.filter(
+        Despesa.pago.is_(True),
+        Despesa.data_pagamento.between(dt_ini, dt_fim),
+    ).all()
+    total_despesas = para_decimal(sum((d.valor for d in despesas_pagas), Decimal("0.00")))
+    resultado_dre = para_decimal(lucro_liquido - total_despesas)
+
     # Curva ABC ordenada por receita
     curva_abc = sorted(ranking.values(), key=lambda x: x["receita"], reverse=True)
     acumulado = Decimal("0.00")
@@ -96,6 +104,8 @@ def index():
         taxas=taxas,
         custo_mercadorias=custo_mercadorias,
         lucro_liquido=lucro_liquido,
+        total_despesas=total_despesas,
+        resultado_dre=resultado_dre,
         curva_abc=curva_abc[:25],
         produtos_parados=produtos_parados,
     )

@@ -7,7 +7,7 @@ from sqlalchemy import or_
 from models import db
 from models.estoque import MovimentacaoEstoque
 from models.produto import Produto
-from utils import para_decimal, admin_requerido
+from utils import para_decimal, para_quantidade, admin_requerido, registrar_auditoria
 
 produtos_bp = Blueprint("produtos", __name__, url_prefix="/produtos")
 
@@ -111,17 +111,16 @@ def _salvar_produto(produto):
 
     preco_custo = para_decimal(request.form.get("preco_custo"))
     preco_venda = para_decimal(request.form.get("preco_venda"))
+    qtd_atacado = para_quantidade(request.form.get("qtd_atacado"))
+    preco_atacado = para_decimal(request.form.get("preco_atacado"))
 
-    try:
-        estoque = int(request.form.get("estoque") or 0)
-        estoque_minimo = int(request.form.get("estoque_minimo") or 0)
-    except ValueError:
-        return "Estoque e estoque mínimo devem ser números inteiros."
+    estoque = para_quantidade(request.form.get("estoque"))
+    estoque_minimo = para_quantidade(request.form.get("estoque_minimo"))
 
-    if preco_venda < 0 or preco_custo < 0:
+    if preco_venda < 0 or preco_custo < 0 or preco_atacado < 0:
         return "Preços não podem ser negativos."
-    if estoque < 0 or estoque_minimo < 0:
-        return "Estoque não pode ser negativo."
+    if estoque < 0 or estoque_minimo < 0 or qtd_atacado < 0:
+        return "Quantidades não podem ser negativas."
 
     # Garante que o código não colide com outro produto.
     conflito = Produto.query.filter(Produto.codigo == codigo)
@@ -130,7 +129,8 @@ def _salvar_produto(produto):
     if conflito.first():
         return f"Já existe um produto cadastrado com o código '{codigo}'."
 
-    if produto is None:
+    eh_novo = produto is None
+    if eh_novo:
         produto = Produto()
         db.session.add(produto)
 
@@ -140,11 +140,17 @@ def _salvar_produto(produto):
     produto.categoria = categoria
     produto.preco_custo = preco_custo
     produto.preco_venda = preco_venda
+    produto.qtd_atacado = qtd_atacado
+    produto.preco_atacado = preco_atacado
     produto.estoque = estoque
     produto.estoque_minimo = estoque_minimo
     produto.unidade = unidade
     produto.ativo = True if produto.ativo is None else produto.ativo
 
+    registrar_auditoria(
+        "Cadastro de produto" if eh_novo else "Edição de produto",
+        f"{codigo} - {nome} (Venda R$ {preco_venda:.2f})",
+    )
     db.session.commit()
     return None
 
@@ -156,17 +162,13 @@ def movimentar_estoque(produto_id):
     tipo = request.form.get("tipo", "entrada").strip()
     observacao = request.form.get("observacao", "").strip()[:255]
 
-    try:
-        quantidade = int(request.form.get("quantidade", 0))
-    except ValueError:
-        flash("Quantidade inválida para ajuste de estoque.", "erro")
-        return redirect(url_for("produtos.listar"))
+    quantidade = para_quantidade(request.form.get("quantidade"))
 
     if quantidade <= 0 and tipo != "ajuste":
         flash("Informe uma quantidade maior que zero.", "erro")
         return redirect(url_for("produtos.listar"))
 
-    saldo_anterior = produto.estoque
+    saldo_anterior = para_quantidade(produto.estoque)
     if tipo == "entrada":
         produto.estoque = saldo_anterior + quantidade
     elif tipo == "saida":
@@ -193,6 +195,7 @@ def movimentar_estoque(produto_id):
             observacao=observacao or f"Ajuste manual ({tipo})",
         )
     )
+    registrar_auditoria("Ajuste de estoque", f"{produto.nome}: {tipo} {quantidade} ({saldo_anterior} -> {produto.estoque})")
     db.session.commit()
     flash(f"Estoque de '{produto.nome}' atualizado para {produto.estoque} {produto.unidade}.", "sucesso")
     return redirect(url_for("produtos.listar"))

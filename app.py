@@ -24,6 +24,17 @@ def formatar_moeda(valor):
     return f"-{texto}" if negativo else texto
 
 
+def formatar_qtd(valor):
+    """Formata quantidades inteiras sem casas decimais e fracionadas com vírgula."""
+    if valor is None:
+        return "0"
+    d = Decimal(str(valor)).normalize()
+    s = format(d, "f")
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s.replace(".", ",")
+
+
 def _garantir_colunas_sqlite():
     """Adiciona novas colunas em tabelas já existentes no SQLite sem perda de dados."""
     migracoes = {
@@ -44,6 +55,16 @@ def _garantir_colunas_sqlite():
             ("taxa_credito", "NUMERIC(5, 2) DEFAULT 3.99"),
             ("bipagem_automatica", "BOOLEAN DEFAULT 1"),
             ("exigir_login", "BOOLEAN DEFAULT 1"),
+        ],
+        "produtos": [
+            ("qtd_atacado", "NUMERIC(10, 3) DEFAULT 0.000"),
+            ("preco_atacado", "NUMERIC(10, 2) DEFAULT 0.00"),
+        ],
+        "itens_venda": [
+            ("desconto_item", "NUMERIC(10, 2) DEFAULT 0.00"),
+        ],
+        "clientes": [
+            ("credito_loja", "NUMERIC(10, 2) DEFAULT 0.00"),
         ],
     }
     for tabela, colunas in migracoes.items():
@@ -66,6 +87,7 @@ def create_app(env=None):
 
     # Filtros e globais disponíveis em todos os templates Jinja2.
     app.jinja_env.filters["moeda"] = formatar_moeda
+    app.jinja_env.filters["qtd"] = formatar_qtd
 
     @app.context_processor
     def injetar_globais():
@@ -110,6 +132,9 @@ def create_app(env=None):
     from routes.clientes import clientes_bp
     from routes.relatorios import relatorios_bp
     from routes.compras import compras_bp
+    from routes.orcamentos import orcamentos_bp
+    from routes.despesas import despesas_bp
+    from routes.auditoria import auditoria_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(produtos_bp)
@@ -120,6 +145,9 @@ def create_app(env=None):
     app.register_blueprint(clientes_bp)
     app.register_blueprint(relatorios_bp)
     app.register_blueprint(compras_bp)
+    app.register_blueprint(orcamentos_bp)
+    app.register_blueprint(despesas_bp)
+    app.register_blueprint(auditoria_bp)
 
     return app
 

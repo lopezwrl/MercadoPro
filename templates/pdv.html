@@ -7,7 +7,8 @@
 {% block acoes_topbar %}
 <span class="kbd-hint"><kbd>F2</kbd> buscar</span>
 <span class="kbd-hint"><kbd>F4</kbd> finalizar</span>
-<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico de vendas</a>
+<a href="{{ url_for('orcamentos.listar') }}" class="btn btn-ghost btn-sm">Orçamentos</a>
+<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico</a>
 {% endblock %}
 
 {% block conteudo %}
@@ -57,15 +58,16 @@
   <div class="summary-panel">
     <div class="summary-panel__section">
       <div class="form-field" style="margin-bottom:12px;">
-        <label for="pdv-cliente">Cliente (opcional — obrigatório para Fiado)</label>
+        <label for="pdv-cliente">Cliente (opcional — obrigatório para Fiado/Vale-troca)</label>
         <select id="pdv-cliente" class="input">
-          <option value="" data-tel="">Consumidor não identificado</option>
+          <option value="" data-tel="" data-vale="0">Consumidor não identificado</option>
           {% for cli in clientes %}
-          <option value="{{ cli.id }}" data-tel="{{ cli.telefone or '' }}">
-            {{ cli.nome }}{% if cli.saldo_devedor > 0 %} (Deve {{ cli.saldo_devedor | moeda }}){% endif %}
+          <option value="{{ cli.id }}" data-tel="{{ cli.telefone or '' }}" data-vale="{{ cli.credito_loja or 0 }}">
+            {{ cli.nome }}{% if cli.saldo_devedor > 0 %} · Deve {{ cli.saldo_devedor | moeda }}{% endif %}{% if cli.credito_loja and cli.credito_loja > 0 %} · Vale {{ cli.credito_loja | moeda }}{% endif %}
           </option>
           {% endfor %}
         </select>
+        <div id="badge-vale-cliente" class="field-hint text-success" style="display:none; font-weight:600;"></div>
       </div>
       <div class="summary-row"><span>Subtotal</span><strong id="valor-subtotal">R$ 0,00</strong></div>
       <div class="summary-row is-discount">
@@ -98,6 +100,10 @@
             <span>{{ f.label }}</span>
           </button>
           {% endfor %}
+          <button type="button" class="payment-method" data-forma="vale_troca" aria-pressed="false">
+            {{ svg_icon('tag', 'icon') }}
+            <span>Vale-troca</span>
+          </button>
         </div>
 
         <div id="bloco-dinheiro" class="mt-16">
@@ -122,6 +128,7 @@
               {% for f in config_loja.formas_pagamento_ativas %}
               <option value="{{ f.id }}">{{ f.label }}</option>
               {% endfor %}
+              <option value="vale_troca">Vale-troca</option>
             </select>
           </div>
           <div class="form-field">
@@ -134,6 +141,7 @@
               {% for f in config_loja.formas_pagamento_ativas %}
               <option value="{{ f.id }}" {{ 'selected' if loop.index == 2 }}>{{ f.label }}</option>
               {% endfor %}
+              <option value="vale_troca">Vale-troca</option>
             </select>
           </div>
           <div class="form-field">
@@ -149,9 +157,12 @@
       </div>
     </div>
 
-    <div class="summary-panel__section">
+    <div class="summary-panel__section" style="display:flex; flex-direction:column; gap:8px;">
       <button type="button" id="btn-finalizar-venda" class="btn btn-success btn-lg btn-block" disabled>
         Finalizar venda (F4)
+      </button>
+      <button type="button" id="btn-salvar-orcamento" class="btn btn-ghost btn-block" disabled>
+        Salvar como orçamento
       </button>
     </div>
   </div>
@@ -180,5 +191,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  window.PDV_ORCAMENTO_INICIAL = {{ orcamento_inicial | tojson if orcamento_inicial else 'null' }};
+</script>
 <script src="{{ url_for('static', filename='js/pdv.js') }}"></script>
 {% endblock %}

@@ -22,9 +22,11 @@ class Produto(db.Model):
     # Numeric com precisão fixa evita erros de arredondamento de ponto flutuante.
     preco_custo = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     preco_venda = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    qtd_atacado = db.Column(db.Numeric(10, 3), nullable=False, default=Decimal("0.000"))
+    preco_atacado = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
 
-    estoque = db.Column(db.Integer, nullable=False, default=0)
-    estoque_minimo = db.Column(db.Integer, nullable=False, default=0)
+    estoque = db.Column(db.Numeric(10, 3), nullable=False, default=Decimal("0.000"))
+    estoque_minimo = db.Column(db.Numeric(10, 3), nullable=False, default=Decimal("0.000"))
     unidade = db.Column(db.String(10), nullable=False, default="UN")  # UN, KG, CX, PCT...
 
     ativo = db.Column(db.Boolean, nullable=False, default=True)
@@ -45,6 +47,18 @@ class Produto(db.Model):
             return None
         return (self.preco_venda - self.preco_custo) / self.preco_custo * 100
 
+    def preco_para_quantidade(self, quantidade):
+        """Retorna preço atacado se quantidade atingir o mínimo configurado."""
+        if (
+            self.qtd_atacado
+            and self.preco_atacado
+            and self.qtd_atacado > 0
+            and self.preco_atacado > 0
+            and Decimal(str(quantidade)) >= Decimal(str(self.qtd_atacado))
+        ):
+            return self.preco_atacado
+        return self.preco_venda
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -54,8 +68,10 @@ class Produto(db.Model):
             "categoria": self.categoria,
             "preco_custo": float(self.preco_custo),
             "preco_venda": float(self.preco_venda),
-            "estoque": self.estoque,
-            "estoque_minimo": self.estoque_minimo,
+            "qtd_atacado": float(self.qtd_atacado or 0),
+            "preco_atacado": float(self.preco_atacado or 0),
+            "estoque": float(self.estoque or 0),
+            "estoque_minimo": float(self.estoque_minimo or 0),
             "unidade": self.unidade,
             "ativo": self.ativo,
             "estoque_baixo": self.estoque_baixo,

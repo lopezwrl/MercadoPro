@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 from models import db
 from models.caixa import Caixa, MovimentacaoCaixa
-from utils import para_decimal, obter_caixa_aberto, obter_usuario_atual
+from utils import para_decimal, obter_caixa_aberto, obter_usuario_atual, registrar_auditoria
 
 caixa_bp = Blueprint("caixa", __name__, url_prefix="/caixa")
 
@@ -64,6 +64,10 @@ def fechar():
     caixa.observacao_fechamento = observacao
     caixa.data_fechamento = datetime.utcnow()
     caixa.status = Caixa.STATUS_FECHADO
+    registrar_auditoria(
+        "Fechamento de caixa",
+        f"Esperado R$ {saldo_esperado:.2f} · Contado R$ {saldo_contado:.2f} · Dif R$ {diferenca:.2f}",
+    )
     db.session.commit()
     flash(
         f"Caixa fechado. Esperado: R$ {saldo_esperado:.2f} · Contado: R$ {saldo_contado:.2f} · Diferença: R$ {diferenca:.2f}".replace(".", ","),

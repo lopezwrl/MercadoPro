@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}Orçamentos{% endblock %}
+{% block cabecalho %}Orçamentos e Pré-vendas{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Orçamentos salvos sem baixar estoque, prontos para enviar ou converter no PDV</p>{% endblock %}
+
+{% block acoes_topbar %}
+<a href="{{ url_for('vendas.pdv') }}" class="btn btn-primary">Ir para o PDV</a>
+{% endblock %}
+
+{% block conteudo %}
+
+<form method="get" class="filter-bar">
+  <div class="form-field">
+    <label for="orc-status">Situação</label>
+    <select id="orc-status" name="status" class="input" onchange="this.form.submit()">
+      <option value="aberto" {{ 'selected' if status_selecionado == 'aberto' }}>Em aberto</option>
+      <option value="convertido" {{ 'selected' if status_selecionado == 'convertido' }}>Convertidos em venda</option>
+      <option value="cancelado" {{ 'selected' if status_selecionado == 'cancelado' }}>Cancelados</option>
+      <option value="todos" {{ 'selected' if status_selecionado == 'todos' }}>Todos</option>
+    </select>
+  </div>
+</form>
+
+<div class="panel">
+  <div class="panel__body">
+    {% if orcamentos %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nº Orçamento</th>
+            <th>Data</th>
+            <th>Cliente</th>
+            <th>Validade</th>
+            <th class="col-right">Total</th>
+            <th class="col-center">Situação</th>
+            <th class="col-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orcamentos %}
+          <tr>
+            <td class="cell-primary col-num">{{ o.numero }}</td>
+            <td class="col-num">{{ o.criado_em.strftime("%d/%m/%Y %H:%M") }}</td>
+            <td>{{ o.cliente.nome if o.cliente else 'Consumidor' }}</td>
+            <td class="col-num">{{ o.validade.strftime("%d/%m/%Y") if o.validade else '—' }}</td>
+            <td class="col-num col-right cell-primary">{{ o.total | moeda }}</td>
+            <td class="col-center">
+              {% if o.status == 'aberto' %}
+                <span class="badge badge-brand">Aberto</span>
+              {% elif o.status == 'convertido' %}
+                <span class="badge badge-success">Convertido</span>
+              {% else %}
+                <span class="badge badge-danger">Cancelado</span>
+              {% endif %}
+            </td>
+            <td class="col-right">
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="verOrcamento({{ o.id }})">Ver</button>
+                {% if o.status == 'aberto' %}
+                <a href="{{ url_for('vendas.pdv', orcamento=o.id) }}" class="btn btn-primary btn-sm">Abrir no PDV</a>
+                <form method="post" action="{{ url_for('orcamentos.cancelar', orc_id=o.id) }}"
+                      data-confirm-title="Cancelar orçamento"
+                      data-confirm="Cancelar o orçamento {{ o.numero }}?">
+                  <button type="submit" class="btn btn-danger btn-sm">Cancelar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty">
+      <strong>Nenhum orçamento encontrado</strong>
+      <span>Monte um carrinho no PDV e clique em "Salvar orçamento" para gerar uma pré-venda.</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-orcamento">
+  <div class="modal">
+    <div class="modal__header">
+      <h3>Detalhes do orçamento</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <div class="modal__body">
+      <div id="orc-detalhes" class="receipt">Carregando...</div>
+    </div>
+    <div class="modal__footer">
+      <a id="orc-whats" href="#" target="_blank" rel="noopener" class="btn btn-ghost">WhatsApp</a>
+      <button type="button" class="btn btn-ghost" onclick="window.print()">Imprimir</button>
+      <button type="button" class="btn btn-primary" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function verOrcamento(id) {
+    const modal = document.getElementById("modal-orcamento");
+    const box = document.getElementById("orc-detalhes");
+    const btnWhats = document.getElementById("orc-whats");
+    box.innerHTML = "Carregando...";
+    modal.classList.add("is-open");
+
+    const resp = await fetch(`/orcamentos/${id}/detalhes`);
+    const o = await resp.json();
+    const fmt = window.Loja.formatarMoeda;
+
+    box.innerHTML = `
+      <div class="receipt__row"><strong>${o.numero}</strong><span>${o.data}</span></div>
+      ${o.cliente_nome ? `<div class="receipt__row"><span>Cliente</span><span>${o.cliente_nome}</span></div>` : ""}
+      ${o.validade ? `<div class="receipt__row"><span>Validade</span><span>${o.validade}</span></div>` : ""}
+      <div class="receipt__divider"></div>
+      ${o.itens.map((i) => `<div class="receipt__row"><span>${i.quantidade}x ${i.nome_produto}</span><span>${fmt(i.subtotal)}</span></div>`).join("")}
+      <div class="receipt__divider"></div>
+      <div class="receipt__row"><span>Subtotal</span><span>${fmt(o.subtotal)}</span></div>
+      <div class="receipt__row"><span>Desconto</span><span>-${fmt(o.desconto)}</span></div>
+      <div class="receipt__row receipt__total"><span>Total</span><span>${fmt(o.total)}</span></div>
+    `;
+
+    const texto = `*Orçamento ${o.numero}*\n` +
+      o.itens.map((i) => `- ${i.quantidade}x ${i.nome_produto}: ${fmt(i.subtotal)}`).join("\n") +
+      `\n\n*Total: ${fmt(o.total)}*\nValidade: ${o.validade || "7 dias"}`;
+    const fone = (o.cliente_telefone || "").replace(/\D/g, "");
+    btnWhats.href = `${fone ? "https://wa.me/55" + fone : "https://wa.me/"}?text=${encodeURIComponent(texto)}`;
+  }
+</script>
+{% endblock %}

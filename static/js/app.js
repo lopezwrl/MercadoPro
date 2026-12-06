@@ -208,4 +208,54 @@
       });
     });
   });
+
+  // Busca global Ctrl+K
+  const modalCmd = document.getElementById("modal-busca-global");
+  const cmdInput = document.getElementById("cmd-input");
+  const cmdResultados = document.getElementById("cmd-resultados");
+  const btnCmdOpen = document.getElementById("btn-cmd-open");
+
+  async function carregarBuscaGlobal(termo) {
+    if (!cmdResultados) return;
+    try {
+      const resp = await fetch(`/api/busca-global?q=${encodeURIComponent(termo || "")}`);
+      const dados = await resp.json();
+      const secoes = [];
+      if (dados.telas && dados.telas.length) {
+        secoes.push(`<div class="cmd-group"><strong>Telas</strong>${dados.telas.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+      }
+      if (dados.produtos && dados.produtos.length) {
+        secoes.push(`<div class="cmd-group"><strong>Produtos</strong>${dados.produtos.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+      }
+      if (dados.clientes && dados.clientes.length) {
+        secoes.push(`<div class="cmd-group"><strong>Clientes</strong>${dados.clientes.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+      }
+      cmdResultados.innerHTML = secoes.length ? secoes.join("") : `<div class="table-empty">Nenhum resultado encontrado.</div>`;
+    } catch (_) {}
+  }
+
+  function abrirCmd() {
+    if (!modalCmd) return;
+    modalCmd.classList.add("is-open");
+    if (cmdInput) {
+      cmdInput.value = "";
+      cmdInput.focus();
+    }
+    carregarBuscaGlobal("");
+  }
+
+  if (btnCmdOpen) btnCmdOpen.addEventListener("click", abrirCmd);
+  if (cmdInput) {
+    cmdInput.addEventListener("input", window.Loja.debounce((e) => carregarBuscaGlobal(e.target.value), 160));
+  }
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      abrirCmd();
+    }
+  });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+  }
 })();
