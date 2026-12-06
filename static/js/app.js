@@ -142,6 +142,118 @@
   // Utilitários globais
   window.Loja = window.Loja || {};
 
+  window.Loja.escapeHtml = function (texto) {
+    const div = document.createElement("div");
+    div.textContent = texto ?? "";
+    return div.innerHTML;
+  };
+
+  // Proteção CSRF automática para formulários POST e chamadas fetch()
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+  function garantirCsrfEmForm(form) {
+    if (!csrfToken || (form.method || "GET").toUpperCase() !== "POST") return;
+    if (!form.querySelector('input[name="_csrf_token"]')) {
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = "_csrf_token";
+      hidden.value = csrfToken;
+      form.appendChild(hidden);
+    }
+  }
+  document.querySelectorAll("form").forEach(garantirCsrfEmForm);
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.tagName === "FORM") garantirCsrfEmForm(e.target);
+  }, true);
+
+  if (csrfToken && window.fetch) {
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = function (input, init = {}) {
+      const metodo = (init.method || "GET").toUpperCase();
+      if (!["GET", "HEAD", "OPTIONS"].includes(metodo)) {
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", csrfToken);
+        init = Object.assign({}, init, { headers });
+      }
+      return fetchOriginal(input, init);
+    };
+  }
+
+  window.Loja.beep = function (tipo = "ok") {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = tipo === "erro" ? 260 : 1040;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (tipo === "erro" ? 0.16 : 0.07));
+    } catch (_) {}
+  };
+
+  // Leitor de código de barras por câmera (BarcodeDetector nativo)
+  let streamCamera = null;
+  let rafCamera = null;
+  const modalBarcode = document.getElementById("modal-leitor-barcode");
+  const videoBarcode = document.getElementById("barcode-video");
+  const statusBarcode = document.getElementById("barcode-status");
+  const btnFecharBarcode = document.getElementById("btn-fechar-barcode");
+
+  function pararCamera() {
+    if (rafCamera) cancelAnimationFrame(rafCamera);
+    rafCamera = null;
+    if (streamCamera) {
+      streamCamera.getTracks().forEach((t) => t.stop());
+      streamCamera = null;
+    }
+    if (modalBarcode) modalBarcode.classList.remove("is-open");
+  }
+  if (btnFecharBarcode) btnFecharBarcode.addEventListener("click", pararCamera);
+
+  window.Loja.abrirLeitorCodigo = async function (onDetectado) {
+    if (!modalBarcode || !videoBarcode) return;
+    if (!("BarcodeDetector" in window)) {
+      window.Loja.toast("Câmera sem suporte a BarcodeDetector neste navegador. Use leitor USB ou digite o código.", "erro");
+      return;
+    }
+    try {
+      const detector = new window.BarcodeDetector({
+        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"],
+      });
+      streamCamera = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+      videoBarcode.srcObject = streamCamera;
+      modalBarcode.classList.add("is-open");
+      if (statusBarcode) statusBarcode.textContent = "Aponte a câmera para o código de barras...";
+
+      const lerQuadro = async () => {
+        if (!streamCamera) return;
+        try {
+          const codigos = await detector.detect(videoBarcode);
+          if (codigos && codigos.length > 0) {
+            const valor = codigos[0].rawValue;
+            window.Loja.beep("ok");
+            pararCamera();
+            if (typeof onDetectado === "function") onDetectado(valor);
+            return;
+          }
+        } catch (_) {}
+        rafCamera = requestAnimationFrame(lerQuadro);
+      };
+      rafCamera = requestAnimationFrame(lerQuadro);
+    } catch (_) {
+      pararCamera();
+      window.Loja.toast("Não foi possível acessar a câmera.", "erro");
+    }
+  };
+
   window.Loja.formatarMoeda = function (valor) {
     return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   };
@@ -221,14 +333,15 @@
       const resp = await fetch(`/api/busca-global?q=${encodeURIComponent(termo || "")}`);
       const dados = await resp.json();
       const secoes = [];
+      const esc = window.Loja.escapeHtml;
       if (dados.telas && dados.telas.length) {
-        secoes.push(`<div class="cmd-group"><strong>Telas</strong>${dados.telas.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+        secoes.push(`<div class="cmd-group"><strong>Telas</strong>${dados.telas.map((i) => `<a class="cmd-item" href="${esc(i.url)}"><span>${esc(i.titulo)}</span><small>${esc(i.sub)}</small></a>`).join("")}</div>`);
       }
       if (dados.produtos && dados.produtos.length) {
-        secoes.push(`<div class="cmd-group"><strong>Produtos</strong>${dados.produtos.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+        secoes.push(`<div class="cmd-group"><strong>Produtos</strong>${dados.produtos.map((i) => `<a class="cmd-item" href="${esc(i.url)}"><span>${esc(i.titulo)}</span><small>${esc(i.sub)}</small></a>`).join("")}</div>`);
       }
       if (dados.clientes && dados.clientes.length) {
-        secoes.push(`<div class="cmd-group"><strong>Clientes</strong>${dados.clientes.map((i) => `<a class="cmd-item" href="${i.url}"><span>${i.titulo}</span><small>${i.sub}</small></a>`).join("")}</div>`);
+        secoes.push(`<div class="cmd-group"><strong>Clientes</strong>${dados.clientes.map((i) => `<a class="cmd-item" href="${esc(i.url)}"><span>${esc(i.titulo)}</span><small>${esc(i.sub)}</small></a>`).join("")}</div>`);
       }
       cmdResultados.innerHTML = secoes.length ? secoes.join("") : `<div class="table-empty">Nenhum resultado encontrado.</div>`;
     } catch (_) {}

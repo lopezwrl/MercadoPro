@@ -9,6 +9,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="{{ csrf_token }}">
 <title>Entrar — {{ nome_loja }}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,11 +39,12 @@
     {% endwith %}
 
     <form method="post" action="{{ url_for('auth.login') }}" class="login-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <div class="form-field">
         <label for="login-usuario">Operador / Usuário</label>
         <select id="login-usuario" name="login" class="input" required>
           {% for u in usuarios %}
-          <option value="{{ u.login }}">{{ u.nome }} ({{ 'Admin' if u.eh_admin else 'Caixa' }})</option>
+          <option value="{{ u.login }}">{{ u.nome }} ({{ u.rotulo_perfil }})</option>
           {% endfor %}
         </select>
       </div>
@@ -65,8 +67,13 @@
       </div>
     </form>
 
-    {% if mostrar_dica_padrao %}
-    <p class="login-hint">Acesso inicial padrão: <strong>admin</strong> (PIN <span class="col-num">1234</span>) ou <strong>caixa</strong> (PIN <span class="col-num">0000</span>). Altere em Usuários após entrar.</p>
+    {% if dicas.dono_padrao or dicas.ti_padrao %}
+    <p class="login-hint">
+      Acesso inicial:
+      {% if dicas.dono_padrao %}<strong>admin</strong> (<span class="col-num">1234</span>){% endif %}
+      {% if dicas.ti_padrao %} · <strong>ti</strong> (<span class="col-num">9999</span>){% endif %}
+      · <strong>caixa</strong> (<span class="col-num">0000</span>).
+    </p>
     {% endif %}
   </div>
 </main>

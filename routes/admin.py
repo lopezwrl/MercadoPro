@@ -12,7 +12,7 @@ from models.configuracao import (
     FORMAS_PAGAMENTO_PADRAO,
 )
 from models.produto import Produto
-from utils import para_decimal, admin_requerido, registrar_auditoria
+from utils import para_decimal, admin_requerido, registrar_auditoria, obter_usuario_atual
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -40,6 +40,7 @@ def index():
         cfg=cfg,
         cores_sugeridas=CORES_SUGERIDAS,
         total_produtos=total_produtos,
+        db_dialect=db.engine.dialect.name,
     )
 
 
@@ -88,10 +89,15 @@ def salvar():
         est_min = max(0, int(request.form.get("estoque_minimo_padrao", 5)))
     except ValueError:
         est_min = 5
+    atual = obter_usuario_atual()
     cfg.estoque_minimo_padrao = est_min
     cfg.permitir_venda_sem_estoque = request.form.get("permitir_venda_sem_estoque") == "on"
     cfg.bipagem_automatica = request.form.get("bipagem_automatica") == "on"
-    cfg.exigir_login = request.form.get("exigir_login") == "on"
+    if atual and atual.eh_ti:
+        cfg.exigir_login = request.form.get("exigir_login") == "on"
+        cod_loja = request.form.get("codigo_loja", "").strip().upper()[:32]
+        if cod_loja:
+            cfg.codigo_loja = cod_loja
     cfg.taxa_debito = max(Decimal("0.00"), para_decimal(request.form.get("taxa_debito")))
     cfg.taxa_credito = max(Decimal("0.00"), para_decimal(request.form.get("taxa_credito")))
 
@@ -140,6 +146,7 @@ def popular_exemplos():
 
 
 @admin_bp.route("/alternar-preferencia", methods=["POST"])
+@admin_requerido
 def alternar_preferencia():
     cfg = ConfiguracaoLoja.obter_ou_criar()
     dados = request.get_json(silent=True) or {}

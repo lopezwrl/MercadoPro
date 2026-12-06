@@ -164,10 +164,11 @@
 
     const resp = await fetch(`/vendas/${vendaId}/detalhes`);
     const v = await resp.json();
+    const esc = window.Loja.escapeHtml;
     box.innerHTML = v.itens.map((it) => `
       <div class="switch-card" style="justify-content:space-between; align-items:center;">
         <div>
-          <strong>${it.nome_produto}</strong>
+          <strong>${esc(it.nome_produto)}</strong>
           <span>Comprado: ${it.quantidade} · Subtotal: ${window.Loja.formatarMoeda(it.subtotal)}</span>
         </div>
         <div style="width:110px;">
@@ -220,8 +221,9 @@
       const formatar = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
       const nomesForma = { dinheiro: "Dinheiro", pix: "Pix", debito: "Cartão de débito", credito: "Cartão de crédito" };
 
+      const esc = window.Loja.escapeHtml;
       const linhasItens = venda.itens.map((item) => `
-        <div class="receipt__row"><span>${item.quantidade}x ${item.nome_produto}</span><span>${formatar(item.subtotal)}</span></div>
+        <div class="receipt__row"><span>${item.quantidade}x ${esc(item.nome_produto)}</span><span>${formatar(item.subtotal)}</span></div>
       `).join("");
 
       const linhaTroco = venda.forma_pagamento === "dinheiro"
@@ -230,7 +232,7 @@
         : "";
 
       conteudo.innerHTML = `
-        <div class="receipt__row"><strong>Venda ${venda.numero}</strong><span>${venda.data_hora}</span></div>
+        <div class="receipt__row"><strong>Venda ${esc(venda.numero)}</strong><span>${esc(venda.data_hora)}</span></div>
         <div class="receipt__divider"></div>
         ${linhasItens}
         <div class="receipt__divider"></div>
@@ -238,7 +240,7 @@
         <div class="receipt__row"><span>Desconto</span><span>-${formatar(venda.desconto)}</span></div>
         <div class="receipt__row receipt__total"><span>Total</span><span>${formatar(venda.total)}</span></div>
         <div class="receipt__divider"></div>
-        <div class="receipt__row"><span>Pagamento</span><span>${nomesForma[venda.forma_pagamento] || venda.forma_pagamento}</span></div>
+        <div class="receipt__row"><span>Pagamento</span><span>${esc(nomesForma[venda.forma_pagamento] || venda.forma_pagamento)}</span></div>
         ${linhaTroco}
       `;
     } catch (erro) {

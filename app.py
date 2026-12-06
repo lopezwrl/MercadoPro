@@ -1,24 +1,21 @@
 import os
 from decimal import Decimal
 
-from flask import Flask, request, redirect, url_for
-from sqlalchemy import text
+from flask import Flask, request, redirect, url_for, abort, jsonify
+from sqlalchemy import inspect, text
 
 from config import config_by_name
 from models import db
 
 
 def formatar_moeda(valor):
-    """Filtro Jinja para exibir valores monetários no padrão brasileiro:
-    R$ 1.234,56
-    """
+    """Filtro Jinja para exibir valores monetários no padrão brasileiro: R$ 1.234,56."""
     if valor is None:
         valor = Decimal("0.00")
     valor = Decimal(valor)
     negativo = valor < 0
     valor = abs(valor)
     inteiro, centavos = f"{valor:.2f}".split(".")
-    # Insere separador de milhar.
     inteiro_formatado = f"{int(inteiro):,}".replace(",", ".")
     texto = f"R$ {inteiro_formatado},{centavos}"
     return f"-{texto}" if negativo else texto
@@ -35,8 +32,8 @@ def formatar_qtd(valor):
     return s.replace(".", ",")
 
 
-def _garantir_colunas_sqlite():
-    """Adiciona novas colunas em tabelas já existentes no SQLite sem perda de dados."""
+def _garantir_colunas_compatibilidade():
+    """Adiciona novas colunas em tabelas já existentes de forma portável."""
     migracoes = {
         "vendas": [
             ("cliente_id", "INTEGER"),
@@ -51,6 +48,7 @@ def _garantir_colunas_sqlite():
             ("observacao_fechamento", "VARCHAR(255)"),
         ],
         "configuracoes_loja": [
+            ("codigo_loja", "VARCHAR(32) DEFAULT 'LOJA-01'"),
             ("taxa_debito", "NUMERIC(5, 2) DEFAULT 1.99"),
             ("taxa_credito", "NUMERIC(5, 2) DEFAULT 3.99"),
             ("bipagem_automatica", "BOOLEAN DEFAULT 1"),
@@ -67,13 +65,17 @@ def _garantir_colunas_sqlite():
             ("credito_loja", "NUMERIC(10, 2) DEFAULT 0.00"),
         ],
     }
+
+    insp = inspect(db.engine)
+    dialect = db.engine.dialect.name
     for tabela, colunas in migracoes.items():
-        existentes = {
-            row[1]
-            for row in db.session.execute(text(f"PRAGMA table_info({tabela})")).fetchall()
-        }
+        if not insp.has_table(tabela):
+            continue
+        existentes = {col["name"] for col in insp.get_columns(tabela)}
         for nome_col, definicao in colunas:
             if nome_col not in existentes:
+                if dialect == "postgresql":
+                    definicao = definicao.replace("BOOLEAN DEFAULT 1", "BOOLEAN DEFAULT TRUE")
                 db.session.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {nome_col} {definicao}"))
     db.session.commit()
 
@@ -83,16 +85,23 @@ def create_app(env=None):
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(env, config_by_name["development"]))
 
+    db_env = os.environ.get("DATABASE_URL")
+    if db_env:
+        if db_env.startswith("postgres://"):
+            db_env = db_env.replace("postgres://", "postgresql://", 1)
+        app.config["SQLALCHEMY_DATABASE_URI"] = db_env
+        if db_env.startswith("sqlite"):
+            app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {}
+
     db.init_app(app)
 
-    # Filtros e globais disponíveis em todos os templates Jinja2.
     app.jinja_env.filters["moeda"] = formatar_moeda
     app.jinja_env.filters["qtd"] = formatar_qtd
 
     @app.context_processor
     def injetar_globais():
         from models.configuracao import ConfiguracaoLoja
-        from utils import obter_caixa_aberto, obter_usuario_atual
+        from utils import obter_caixa_aberto, obter_usuario_atual, obter_csrf_token
 
         cfg = ConfiguracaoLoja.obter_ou_criar(
             nome_padrao=app.config.get("NOME_LOJA", "Minha Loja")
@@ -102,27 +111,40 @@ def create_app(env=None):
             "config_loja": cfg,
             "caixa_global": obter_caixa_aberto(),
             "usuario_atual": obter_usuario_atual(),
+            "csrf_token": obter_csrf_token(),
         }
 
     with app.app_context():
         db.create_all()
-        _garantir_colunas_sqlite()
+        _garantir_colunas_compatibilidade()
         from models.usuario import Usuario
         Usuario.garantir_padrao()
 
     @app.before_request
-    def exigir_autenticacao():
-        if request.endpoint in ("static", "auth.login", "auth.logout"):
+    def protecao_requisicao():
+        if request.endpoint == "static":
             return None
-        from models.configuracao import ConfiguracaoLoja
-        from utils import obter_usuario_atual
 
+        from utils import validar_csrf_token, obter_usuario_atual
+
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            token = request.headers.get("X-CSRF-Token") or request.form.get("_csrf_token")
+            if not validar_csrf_token(token):
+                if request.is_json:
+                    return jsonify({"erro": "Token de segurança inválido ou expirado. Recarregue a página."}), 403
+                abort(403)
+
+        if request.endpoint in ("auth.login", "auth.logout"):
+            return None
+
+        from models.configuracao import ConfiguracaoLoja
         cfg = ConfiguracaoLoja.obter_ou_criar()
         if cfg.exigir_login and not obter_usuario_atual():
+            if request.is_json:
+                return jsonify({"erro": "Sessão expirada. Faça login novamente."}), 401
             return redirect(url_for("auth.login"))
         return None
 
-    # Registro dos blueprints (mantém as rotas organizadas por módulo/tela).
     from routes.dashboard import dashboard_bp
     from routes.produtos import produtos_bp
     from routes.vendas import vendas_bp
@@ -155,4 +177,6 @@ def create_app(env=None):
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    debug_ativo = os.environ.get("FLASK_DEBUG", "1") == "1"
+    host = os.environ.get("FLASK_HOST", "127.0.0.1")
+    app.run(debug=debug_ativo, host=host, port=5000)

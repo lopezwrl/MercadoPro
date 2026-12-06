@@ -114,12 +114,13 @@
     const o = await resp.json();
     const fmt = window.Loja.formatarMoeda;
 
+    const esc = window.Loja.escapeHtml;
     box.innerHTML = `
-      <div class="receipt__row"><strong>${o.numero}</strong><span>${o.data}</span></div>
-      ${o.cliente_nome ? `<div class="receipt__row"><span>Cliente</span><span>${o.cliente_nome}</span></div>` : ""}
-      ${o.validade ? `<div class="receipt__row"><span>Validade</span><span>${o.validade}</span></div>` : ""}
+      <div class="receipt__row"><strong>${esc(o.numero)}</strong><span>${esc(o.data)}</span></div>
+      ${o.cliente_nome ? `<div class="receipt__row"><span>Cliente</span><span>${esc(o.cliente_nome)}</span></div>` : ""}
+      ${o.validade ? `<div class="receipt__row"><span>Validade</span><span>${esc(o.validade)}</span></div>` : ""}
       <div class="receipt__divider"></div>
-      ${o.itens.map((i) => `<div class="receipt__row"><span>${i.quantidade}x ${i.nome_produto}</span><span>${fmt(i.subtotal)}</span></div>`).join("")}
+      ${o.itens.map((i) => `<div class="receipt__row"><span>${i.quantidade}x ${esc(i.nome_produto)}</span><span>${fmt(i.subtotal)}</span></div>`).join("")}
       <div class="receipt__divider"></div>
       <div class="receipt__row"><span>Subtotal</span><span>${fmt(o.subtotal)}</span></div>
       <div class="receipt__row"><span>Desconto</span><span>-${fmt(o.desconto)}</span></div>

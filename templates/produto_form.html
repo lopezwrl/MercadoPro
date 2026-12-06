@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% set editando = produto is not none %}
 {% block titulo %}{{ "Editar produto" if editando else "Novo produto" }}{% endblock %}
 {% block cabecalho %}{{ "Editar produto" if editando else "Novo produto" }}{% endblock %}
@@ -12,9 +13,14 @@
   <div class="form-grid">
       <div class="form-field">
         <label for="codigo">Código *</label>
-        <input class="input input-num" style="text-align:left;" type="text" id="codigo" name="codigo" required
-               value="{{ dados.codigo if dados else '' }}" placeholder="Ex.: 7891000100103">
-        <span class="hint">Pode ser um código interno ou de barras (EAN).</span>
+        <div style="display:flex; gap:8px;">
+          <input class="input input-num" style="text-align:left;" type="text" id="codigo" name="codigo" required
+                 value="{{ dados.codigo if dados else '' }}" placeholder="Ex.: 7891000100103">
+          <button type="button" id="btn-prod-camera" class="btn btn-ghost" title="Ler código pela câmera">
+            {{ svg_icon('barcode', 'icon') }}
+          </button>
+        </div>
+        <span class="hint">Aceita leitor USB ou câmera do celular/notebook.</span>
       </div>
       <div class="form-field">
         <label for="nome">Nome *</label>
@@ -91,4 +97,21 @@
   </div>
 </form>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const btn = document.getElementById("btn-prod-camera");
+    const inp = document.getElementById("codigo");
+    if (btn && inp && window.Loja && window.Loja.abrirLeitorCodigo) {
+      btn.addEventListener("click", () => {
+        window.Loja.abrirLeitorCodigo((codigo) => {
+          inp.value = codigo;
+          inp.focus();
+        });
+      });
+    }
+  })();
+</script>
 {% endblock %}

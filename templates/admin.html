@@ -168,16 +168,35 @@
           <span>Ao ler um código de barras exato com Enter, adiciona 1 unidade direto ao carrinho.</span>
         </div>
       </label>
-
-      <label class="switch-card mt-16" for="admin-exigir-login">
-        <input type="checkbox" id="admin-exigir-login" name="exigir_login" {{ 'checked' if cfg.exigir_login }}>
-        <div>
-          <strong>Exigir login por PIN ao acessar o sistema</strong>
-          <span>Separa permissões de Operador de Caixa e Administrador.</span>
-        </div>
-      </label>
     </div>
   </div>
+
+  {% if usuario_atual and usuario_atual.eh_ti %}
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Infraestrutura, Banco e Multi-Loja (Exclusivo TI)</h2>
+      <span class="badge badge-blue">Banco: {{ db_dialect | upper }}</span>
+    </div>
+    <div class="panel__body is-padded">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="admin-codigo-loja">Código da unidade / filial</label>
+          <input type="text" id="admin-codigo-loja" name="codigo_loja" class="input input-num" value="{{ cfg.codigo_loja or 'LOJA-01' }}">
+          <span class="field-hint">Identificador para futura integração entre lojas.</span>
+        </div>
+        <div class="form-field" style="justify-content:flex-end;">
+          <label class="switch-card" for="admin-exigir-login">
+            <input type="checkbox" id="admin-exigir-login" name="exigir_login" {{ 'checked' if cfg.exigir_login }}>
+            <div>
+              <strong>Exigir login por PIN ao acessar</strong>
+              <span>Protege painéis administrativos e auditoria por usuário.</span>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="panel">
     <div class="panel__header">

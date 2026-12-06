@@ -270,9 +270,10 @@
       box.innerHTML = "Nenhuma movimentação registrada.";
       return;
     }
+    const esc = window.Loja.escapeHtml;
     box.innerHTML = data.movimentacoes.map((m) => `
       <div class="receipt__row">
-        <span>${m.data_hora} · ${m.tipo.toUpperCase()} (${m.descricao})</span>
+        <span>${esc(m.data_hora)} · ${esc(m.tipo.toUpperCase())} (${esc(m.descricao)})</span>
         <strong>${window.Loja.formatarMoeda(m.valor)}</strong>
       </div>
     `).join("") + `<div class="receipt__divider"></div><div class="receipt__row receipt__total"><span>Saldo devedor</span><span>${window.Loja.formatarMoeda(data.cliente.saldo_devedor)}</span></div>`;

@@ -5,13 +5,14 @@ from . import db
 
 
 class Usuario(db.Model):
-    """Operador de caixa ou administrador da loja."""
+    """Usuário do sistema com hierarquia: ti > dono > operador."""
 
     __tablename__ = "usuarios"
 
-    PERFIL_ADMIN = "admin"
+    PERFIL_TI = "ti"
+    PERFIL_DONO = "dono"
     PERFIL_OPERADOR = "operador"
-    PERFIS = (PERFIL_ADMIN, PERFIL_OPERADOR)
+    PERFIS = (PERFIL_TI, PERFIL_DONO, PERFIL_OPERADOR)
 
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(100), nullable=False)
@@ -28,18 +29,49 @@ class Usuario(db.Model):
         return check_password_hash(self.pin_hash, str(pin_texto).strip())
 
     @property
+    def eh_ti(self):
+        return self.perfil == self.PERFIL_TI
+
+    @property
     def eh_admin(self):
-        return self.perfil == self.PERFIL_ADMIN
+        return self.perfil in (self.PERFIL_TI, self.PERFIL_DONO, "admin")
+
+    @property
+    def rotulo_perfil(self):
+        return {
+            self.PERFIL_TI: "Admin TI",
+            self.PERFIL_DONO: "Dono / Admin",
+            "admin": "Dono / Admin",
+            self.PERFIL_OPERADOR: "Operador de Caixa",
+        }.get(self.perfil, self.perfil)
 
     @classmethod
     def garantir_padrao(cls):
-        """Garante ao menos um usuário administrador inicial (login: admin, PIN: 1234)."""
-        if cls.query.count() > 0:
-            return
-        admin = cls(nome="Administrador", login="admin", perfil=cls.PERFIL_ADMIN, ativo=True)
-        admin.definir_pin("1234")
-        operador = cls(nome="Caixa 01", login="caixa", perfil=cls.PERFIL_OPERADOR, ativo=True)
-        operador.definir_pin("0000")
-        db.session.add(admin)
-        db.session.add(operador)
-        db.session.commit()
+        """Garante os perfis iniciais: TI (ti/9999), Dono (admin/1234) e Caixa (caixa/0000)."""
+        alterou = False
+        if not cls.query.filter_by(perfil=cls.PERFIL_TI).first():
+            ti = cls(nome="Suporte TI", login="ti", perfil=cls.PERFIL_TI, ativo=True)
+            ti.definir_pin("9999")
+            db.session.add(ti)
+            alterou = True
+
+        # Converte eventual perfil legado "admin" para "dono"
+        legados = cls.query.filter_by(perfil="admin").all()
+        for u in legados:
+            u.perfil = cls.PERFIL_DONO
+            alterou = True
+
+        if not cls.query.filter_by(perfil=cls.PERFIL_DONO).first():
+            dono = cls(nome="Dono da Loja", login="admin", perfil=cls.PERFIL_DONO, ativo=True)
+            dono.definir_pin("1234")
+            db.session.add(dono)
+            alterou = True
+
+        if not cls.query.filter_by(perfil=cls.PERFIL_OPERADOR).first():
+            op = cls(nome="Caixa 01", login="caixa", perfil=cls.PERFIL_OPERADOR, ativo=True)
+            op.definir_pin("0000")
+            db.session.add(op)
+            alterou = True
+
+        if alterou:
+            db.session.commit()

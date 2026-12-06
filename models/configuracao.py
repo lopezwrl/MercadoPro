@@ -79,6 +79,7 @@ class ConfiguracaoLoja(db.Model):
     __tablename__ = "configuracoes_loja"
 
     id = db.Column(db.Integer, primary_key=True)
+    codigo_loja = db.Column(db.String(32), nullable=False, default="LOJA-01")
     nome_loja = db.Column(db.String(120), nullable=False, default="Minha Loja")
     slogan = db.Column(db.String(160), nullable=False, default="Gestão comercial e ponto de venda")
     emoji_logo = db.Column(db.String(16), nullable=False, default="store")

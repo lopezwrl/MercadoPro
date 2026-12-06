@@ -7,6 +7,8 @@ Mantidas em um único lugar para evitar duplicação e facilitar testes futuros.
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from functools import wraps
+import hmac
+import secrets
 
 from flask import session, redirect, url_for, flash, request, jsonify
 
@@ -97,21 +99,57 @@ def obter_usuario_atual():
             return usuario
     cfg = ConfiguracaoLoja.obter_ou_criar()
     if not cfg.exigir_login:
-        return Usuario.query.filter_by(perfil=Usuario.PERFIL_ADMIN, ativo=True).first()
+        return Usuario.query.filter(
+            Usuario.perfil.in_([Usuario.PERFIL_TI, Usuario.PERFIL_DONO, "admin"]),
+            Usuario.ativo.is_(True),
+        ).first()
     return None
 
 
+def obter_csrf_token():
+    """Gera ou retorna o token CSRF único armazenado na sessão."""
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+def validar_csrf_token(recebido):
+    """Compara o token CSRF enviado com o da sessão em tempo constante."""
+    esperado = session.get("_csrf_token")
+    if not esperado or not recebido:
+        return False
+    return hmac.compare_digest(str(esperado), str(recebido))
+
+
 def admin_requerido(fn):
-    """Restringe a rota a usuários com perfil administrador."""
+    """Restringe a rota a usuários com perfil TI ou Dono/Admin."""
 
     @wraps(fn)
     def wrapper(*args, **kwargs):
         usuario = obter_usuario_atual()
         if not usuario or not usuario.eh_admin:
             if request.is_json or request.path.startswith("/pdv/"):
-                return jsonify({"erro": "Acesso restrito ao administrador."}), 403
-            flash("Acesso restrito ao perfil Administrador.", "erro")
+                return jsonify({"erro": "Acesso restrito à administração."}), 403
+            flash("Acesso restrito à administração.", "erro")
             return redirect(url_for("dashboard.index"))
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def ti_requerido(fn):
+    """Restringe a rota exclusivamente ao perfil Admin TI."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        usuario = obter_usuario_atual()
+        if not usuario or not usuario.eh_ti:
+            if request.is_json:
+                return jsonify({"erro": "Acesso exclusivo do perfil TI."}), 403
+            flash("Acesso exclusivo do perfil Admin TI.", "erro")
+            return redirect(url_for("admin.index"))
         return fn(*args, **kwargs)
 
     return wrapper

@@ -168,11 +168,15 @@
         const exato = dados.find((p) => p.codigo.toLowerCase() === termo.trim().toLowerCase());
         if (exato && (permitirSemEstoque || exato.estoque > 0)) {
           adicionarAoCarrinho(exato);
+          if (window.Loja.beep) window.Loja.beep("ok");
           window.Loja.toast(`Bipado: ${exato.nome}`, "sucesso");
           campoBusca.value = "";
           esconderResultados();
           campoBusca.focus();
           return;
+        }
+        if (dados.length === 0 && window.Loja.beep) {
+          window.Loja.beep("erro");
         }
       }
 
@@ -729,8 +733,40 @@
     campoBusca.focus();
   });
 
+  const btnCameraPdv = document.getElementById("btn-pdv-camera");
+  if (btnCameraPdv && window.Loja.abrirLeitorCodigo) {
+    btnCameraPdv.addEventListener("click", () => {
+      window.Loja.abrirLeitorCodigo((codigo) => {
+        campoBusca.value = codigo;
+        buscarProdutos(codigo, true);
+      });
+    });
+  }
+
+  // Captura global para leitor USB (HID) mesmo fora do campo de busca
+  let usbBuffer = "";
+  let usbUltimoTempo = 0;
+
   document.addEventListener("keydown", (evento) => {
     const dentroDeCampo = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+
+    if (!dentroDeCampo) {
+      const agora = Date.now();
+      if (agora - usbUltimoTempo > 80) usbBuffer = "";
+      usbUltimoTempo = agora;
+
+      if (evento.key === "Enter" && usbBuffer.length >= 4) {
+        evento.preventDefault();
+        const codigo = usbBuffer;
+        usbBuffer = "";
+        buscarProdutos(codigo, true);
+        return;
+      }
+      if (evento.key.length === 1 && !evento.ctrlKey && !evento.metaKey && !evento.altKey) {
+        usbBuffer += evento.key;
+      }
+    }
+
     if (evento.key === "F2") {
       evento.preventDefault();
       campoBusca.focus();

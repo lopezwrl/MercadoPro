@@ -28,8 +28,14 @@
   <div class="pdv-workspace-left">
     <div class="pdv-search-bar">
       <div class="form-field">
-        <label for="campo-busca-produto">Buscar produto por nome ou código de barras</label>
-        <input type="text" id="campo-busca-produto" class="input" placeholder="Digite para buscar ou bipe o código... (F2)" autocomplete="off">
+        <label for="campo-busca-produto">Buscar produto ou ler código de barras (USB / Câmera)</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="campo-busca-produto" class="input" placeholder="Digite, bipe o leitor USB ou use a câmera... (F2)" autocomplete="off">
+          <button type="button" id="btn-pdv-camera" class="btn btn-ghost" title="Ler código pela câmera">
+            {{ svg_icon('barcode', 'icon') }}
+            <span>Câmera</span>
+          </button>
+        </div>
       </div>
       <div id="resultados-busca" class="pdv-search__results" role="listbox" aria-label="Resultados da busca"></div>
     </div>
