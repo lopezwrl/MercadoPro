@@ -58,6 +58,28 @@
   <div class="panel-stack">
     <div class="panel">
       <div class="panel__header">
+        <h2>Faturamento — últimos 7 dias</h2>
+        {% if usuario_atual and usuario_atual.eh_admin %}
+        <a href="{{ url_for('relatorios.index') }}" class="btn btn-ghost btn-sm">Relatórios</a>
+        {% endif %}
+      </div>
+      <div class="panel__body is-padded">
+        <div class="week-chart" role="img" aria-label="Gráfico de faturamento dos últimos 7 dias">
+          {% for d in faturamento_7_dias %}
+          <div class="week-bar {{ 'is-today' if d.hoje }}" title="{{ d.data }}: {{ d.total | moeda }}">
+            <span class="week-bar__val col-num">{{ d.total | moeda if d.total > 0 else '—' }}</span>
+            <div class="week-bar__track">
+              <div class="week-bar__fill" style="height: {{ d.altura }}%; --i: {{ loop.index0 }};"></div>
+            </div>
+            <span class="week-bar__day">{{ d.dia }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__header">
         <h2>Últimas vendas concluídas</h2>
         <a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Ver histórico</a>
       </div>

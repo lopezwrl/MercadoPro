@@ -42,7 +42,8 @@
       <div class="caixa-linha is-total"><span>Saldo atual em gaveta</span><strong>{{ caixa.saldo_atual | moeda }}</strong></div>
 
       <form method="post" action="{{ url_for('caixa.fechar') }}" class="mt-16"
-            onsubmit="return confirm('Confirma o fechamento do caixa com a conferência informada?');">
+            data-confirm-title="Fechar caixa"
+            data-confirm="Confirma o fechamento do caixa com o valor contado informado?">
         <div class="form-grid">
           <div class="form-field">
             <label for="saldo_contado">Valor contado na gaveta (R$)</label>

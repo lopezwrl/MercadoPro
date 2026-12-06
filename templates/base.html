@@ -10,6 +10,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{% block titulo %}{{ nome_loja }}{% endblock %} — {{ nome_loja }}</title>
+<script>
+  if (localStorage.getItem("rail_compacta") === "true") {
+    document.documentElement.setAttribute("data-rail", "compacta");
+  }
+</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,53 +28,58 @@
 <div class="app-layout">
 
   <aside class="rail" aria-label="Menu principal">
-    <a href="{{ url_for('dashboard.index') }}" class="rail__brand">
-      <span class="rail__mark">{{ svg_icon(config_loja.icone_chave, 'icon') }}</span>
-      <span class="rail__brand-text">
-        <strong>{{ nome_loja }}</strong>
-        <small>{{ config_loja.slogan }}</small>
-      </span>
-    </a>
+    <div class="rail__top">
+      <a href="{{ url_for('dashboard.index') }}" class="rail__brand">
+        <span class="rail__mark">{{ svg_icon(config_loja.icone_chave, 'icon') }}</span>
+        <span class="rail__brand-text">
+          <strong>{{ nome_loja }}</strong>
+          <small>{{ config_loja.slogan }}</small>
+        </span>
+      </a>
+      <button type="button" id="btn-rail-toggle" class="rail__collapse-btn" title="Recolher/expandir menu" aria-label="Recolher menu">
+        {{ svg_icon('chevron', 'icon') }}
+      </button>
+    </div>
 
     <nav class="rail__nav">
-      <a href="{{ url_for('dashboard.index') }}" class="rail__link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
+      <a href="{{ url_for('dashboard.index') }}" title="Painel" class="rail__link {{ 'is-active' if request.endpoint == 'dashboard.index' }}">
         {{ svg_icon('dashboard', 'icon') }}
         <span>Painel</span>
       </a>
-      <a href="{{ url_for('vendas.pdv') }}" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.pdv' }}">
+      <a href="{{ url_for('vendas.pdv') }}" title="PDV / Vender" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.pdv' }}">
         {{ svg_icon('cart', 'icon') }}
         <span>PDV / Vender</span>
       </a>
-      <a href="{{ url_for('produtos.listar') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('produtos.') }}">
+      <a href="{{ url_for('produtos.listar') }}" title="Produtos" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('produtos.') }}">
         {{ svg_icon('box', 'icon') }}
         <span>Produtos</span>
       </a>
-      <a href="{{ url_for('clientes.listar') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('clientes.') }}">
+      <a href="{{ url_for('clientes.listar') }}" title="Clientes" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('clientes.') }}">
         {{ svg_icon('users', 'icon') }}
         <span>Clientes</span>
       </a>
-      <a href="{{ url_for('vendas.listar') }}" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
+      <a href="{{ url_for('vendas.listar') }}" title="Vendas" class="rail__link {{ 'is-active' if request.endpoint == 'vendas.listar' }}">
         {{ svg_icon('receipt', 'icon') }}
         <span>Vendas</span>
       </a>
-      <a href="{{ url_for('caixa.index') }}" class="rail__link {{ 'is-active' if request.endpoint == 'caixa.index' }}">
+      <a href="{{ url_for('caixa.index') }}" title="Caixa" class="rail__link {{ 'is-active' if request.endpoint == 'caixa.index' }}">
         {{ svg_icon('drawer', 'icon') }}
         <span>Caixa</span>
       </a>
       {% if usuario_atual and usuario_atual.eh_admin %}
-      <a href="{{ url_for('compras.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('compras.') }}">
+      <a href="{{ url_for('compras.index') }}" title="Compras" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('compras.') }}">
         {{ svg_icon('truck', 'icon') }}
         <span>Compras</span>
       </a>
-      <a href="{{ url_for('relatorios.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('relatorios.') }}">
+      <a href="{{ url_for('relatorios.index') }}" title="Relatórios" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('relatorios.') }}">
         {{ svg_icon('chart', 'icon') }}
         <span>Relatórios</span>
       </a>
-      <a href="{{ url_for('auth.listar_usuarios') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('auth.') }}">
+      <a href="{{ url_for('auth.listar_usuarios') }}" title="Usuários" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('auth.') }}">
         {{ svg_icon('user', 'icon') }}
         <span>Usuários</span>
       </a>
-      <a href="{{ url_for('admin.index') }}" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
+      <a href="{{ url_for('admin.index') }}" title="Admin" class="rail__link {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
         {{ svg_icon('settings', 'icon') }}
         <span>Admin</span>
       </a>
@@ -83,7 +93,7 @@
         <a href="{{ url_for('auth.logout') }}" class="user-chip__logout">Trocar</a>
       </div>
       {% endif %}
-      <a href="{{ url_for('caixa.index') }}" class="register-pill {{ 'is-open' if caixa_global else 'is-closed' }}">
+      <a href="{{ url_for('caixa.index') }}" title="{{ 'Caixa aberto' if caixa_global else 'Caixa fechado' }}" class="register-pill {{ 'is-open' if caixa_global else 'is-closed' }}">
         <span class="register-pill__dot"></span>
         <span>{{ "Caixa aberto" if caixa_global else "Caixa fechado" }}</span>
       </a>
@@ -152,10 +162,50 @@
   <a href="{{ url_for('caixa.index') }}" class="mobile-nav__item {{ 'is-active' if request.endpoint == 'caixa.index' }}">
     {{ svg_icon('drawer', 'icon') }}<span>Caixa</span>
   </a>
-  <a href="{{ url_for('admin.index') }}" class="mobile-nav__item {{ 'is-active' if request.endpoint and request.endpoint.startswith('admin.') }}">
-    {{ svg_icon('settings', 'icon') }}<span>Admin</span>
-  </a>
+  <button type="button" id="btn-mobile-mais" class="mobile-nav__item mobile-nav__btn" aria-expanded="false" aria-controls="mobile-drawer">
+    {{ svg_icon('menu', 'icon') }}<span>Mais</span>
+  </button>
 </nav>
+
+<div class="drawer-overlay" id="mobile-drawer" aria-hidden="true">
+  <div class="drawer-sheet" role="dialog" aria-label="Menu completo">
+    <div class="drawer-sheet__head">
+      <strong>Menu da Loja</strong>
+      <button type="button" class="modal__close" id="btn-fechar-drawer" aria-label="Fechar">&times;</button>
+    </div>
+    <div class="drawer-sheet__grid">
+      <a href="{{ url_for('clientes.listar') }}" class="drawer-link">{{ svg_icon('users', 'icon') }}<span>Clientes</span></a>
+      <a href="{{ url_for('vendas.listar') }}" class="drawer-link">{{ svg_icon('receipt', 'icon') }}<span>Vendas</span></a>
+      {% if usuario_atual and usuario_atual.eh_admin %}
+      <a href="{{ url_for('compras.index') }}" class="drawer-link">{{ svg_icon('truck', 'icon') }}<span>Compras</span></a>
+      <a href="{{ url_for('relatorios.index') }}" class="drawer-link">{{ svg_icon('chart', 'icon') }}<span>Relatórios</span></a>
+      <a href="{{ url_for('auth.listar_usuarios') }}" class="drawer-link">{{ svg_icon('user', 'icon') }}<span>Usuários</span></a>
+      <a href="{{ url_for('admin.index') }}" class="drawer-link">{{ svg_icon('settings', 'icon') }}<span>Admin</span></a>
+      {% endif %}
+      {% if usuario_atual %}
+      <a href="{{ url_for('auth.logout') }}" class="drawer-link">{{ svg_icon('user', 'icon') }}<span>Trocar usuário</span></a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+<div class="modal-overlay" id="modal-confirmacao">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal__header">
+      <h3 id="confirm-titulo">Confirmar ação</h3>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <div class="modal__body">
+      <p id="confirm-mensagem" class="text-muted"></p>
+    </div>
+    <div class="modal__footer">
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancelar</button>
+      <button type="button" class="btn btn-danger" id="confirm-acao-btn">Confirmar</button>
+    </div>
+  </div>
+</div>
 
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}

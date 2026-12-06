@@ -91,8 +91,9 @@
       gradeTiles.innerHTML = produtos
         .map((p) => {
           const bloqueado = !permitirSemEstoque && p.estoque <= 0;
+          const baixo = p.estoque_baixo && p.estoque > 0;
           return `
-            <button type="button" class="pdv-tile" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
+            <button type="button" class="pdv-tile ${baixo ? "is-low" : ""}" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
               <strong>${escapeHtml(p.nome)}</strong>
               <small>${escapeHtml(p.codigo)} · Est: ${p.estoque} ${escapeHtml(p.unidade)}</small>
               <span class="pdv-tile__price">${formatarMoeda(p.preco_venda)}</span>
@@ -105,7 +106,10 @@
       gradeTiles.querySelectorAll(".pdv-tile").forEach((btn) => {
         btn.addEventListener("click", () => {
           const prod = mapa.get(Number(btn.getAttribute("data-id")));
-          if (prod) adicionarAoCarrinho(prod);
+          if (prod) {
+            adicionarAoCarrinho(prod);
+            window.Loja.toast(`Adicionado: ${prod.nome}`, "sucesso");
+          }
         });
       });
     } catch (erro) {
@@ -140,6 +144,7 @@
         const exato = dados.find((p) => p.codigo.toLowerCase() === termo.trim().toLowerCase());
         if (exato && (permitirSemEstoque || exato.estoque > 0)) {
           adicionarAoCarrinho(exato);
+          window.Loja.toast(`Bipado: ${exato.nome}`, "sucesso");
           campoBusca.value = "";
           esconderResultados();
           campoBusca.focus();
@@ -240,7 +245,7 @@
     const existente = carrinho.find((i) => i.produto_id === produto.id);
     if (existente) {
       if (!permitirSemEstoque && existente.quantidade + 1 > produto.estoque) {
-        alert(`Estoque insuficiente. Disponível: ${produto.estoque} ${produto.unidade}.`);
+        window.Loja.toast(`Estoque insuficiente. Disponível: ${produto.estoque} ${produto.unidade}.`, "erro");
         return;
       }
       existente.quantidade += 1;
@@ -267,7 +272,7 @@
       return;
     }
     if (!permitirSemEstoque && nova > item.estoque_disponivel) {
-      alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
+      window.Loja.toast(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`, "erro");
       return;
     }
     item.quantidade = nova;
@@ -281,7 +286,7 @@
     if (isNaN(qtd) || qtd <= 0) qtd = 1;
     if (!permitirSemEstoque && qtd > item.estoque_disponivel) {
       qtd = item.estoque_disponivel;
-      alert(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`);
+      window.Loja.toast(`Estoque insuficiente. Disponível: ${item.estoque_disponivel} ${item.unidade}.`, "erro");
     }
     item.quantidade = qtd;
     renderizarCarrinho();
@@ -518,7 +523,7 @@
       const dados = await resposta.json();
 
       if (!resposta.ok || dados.erro) {
-        alert(dados.erro || "Não foi possível concluir a venda.");
+        window.Loja.toast(dados.erro || "Não foi possível concluir a venda.", "erro");
         btnFinalizar.textContent = "Finalizar venda (F4)";
         atualizarEstadoBotaoFinalizar();
         return;
@@ -528,7 +533,7 @@
       resetarVenda();
     } catch (erro) {
       console.error(erro);
-      alert("Erro de comunicação com o servidor.");
+      window.Loja.toast("Erro de comunicação com o servidor.", "erro");
       btnFinalizar.textContent = "Finalizar venda (F4)";
       atualizarEstadoBotaoFinalizar();
     }

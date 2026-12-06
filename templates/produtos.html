@@ -98,7 +98,8 @@
                 </button>
                 <a href="{{ url_for('produtos.editar', produto_id=p.id) }}" class="btn btn-secondary btn-sm">Editar</a>
                 <form method="post" action="{{ url_for('produtos.alternar_status', produto_id=p.id) }}"
-                      onsubmit="return confirm('{{ 'Desativar' if p.ativo else 'Reativar' }} o produto {{ p.nome }}?');">
+                      data-confirm-title="{{ 'Desativar produto' if p.ativo else 'Reativar produto' }}"
+                      data-confirm="Deseja {{ 'desativar' if p.ativo else 'reativar' }} o produto {{ p.nome }}?">
                   <button type="submit" class="btn btn-sm {{ 'btn-danger' if p.ativo else 'btn-success' }}">
                     {{ "Desativar" if p.ativo else "Reativar" }}
                   </button>

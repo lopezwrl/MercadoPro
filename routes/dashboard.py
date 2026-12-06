@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 
 from flask import Blueprint, render_template, current_app
 
@@ -64,6 +64,38 @@ def index():
             {"forma": forma, "total": para_decimal(total_forma), "percentual": round(pct, 1)}
         )
 
+    # Série dos últimos 7 dias para o gráfico de barras
+    inicio_7d = datetime.combine(hoje - timedelta(days=6), datetime.min.time())
+    vendas_7d = Venda.query.filter(
+        Venda.data_hora.between(inicio_7d, fim_hoje),
+        Venda.status == "concluida",
+    ).all()
+    por_dia = {}
+    for v in vendas_7d:
+        chave = v.data_hora.date()
+        por_dia[chave] = por_dia.get(chave, para_decimal(0)) + v.total
+
+    dias_semana = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+    serie_bruta = []
+    max_7d = para_decimal(0)
+    for offset in range(6, -1, -1):
+        d = hoje - timedelta(days=offset)
+        val = para_decimal(por_dia.get(d, para_decimal(0)))
+        if val > max_7d:
+            max_7d = val
+        serie_bruta.append((d, val))
+
+    faturamento_7_dias = []
+    for d, val in serie_bruta:
+        altura = round(float((val / max_7d) * 100), 1) if max_7d > 0 else 0.0
+        faturamento_7_dias.append({
+            "dia": dias_semana[d.weekday()],
+            "data": d.strftime("%d/%m"),
+            "total": val,
+            "altura": max(altura, 4.0) if val > 0 else 0.0,
+            "hoje": d == hoje,
+        })
+
     return render_template(
         "dashboard.html",
         nome_loja=current_app.config.get("NOME_LOJA"),
@@ -77,4 +109,5 @@ def index():
         caixa=caixa,
         ultimas_vendas=ultimas_vendas,
         pagamentos_hoje=pagamentos_hoje,
+        faturamento_7_dias=faturamento_7_dias,
     )
