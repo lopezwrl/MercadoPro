@@ -44,6 +44,8 @@
 
   if (btnRail) {
     btnRail.addEventListener("click", () => {
+      root.classList.add("is-animating-layout");
+      setTimeout(() => root.classList.remove("is-animating-layout"), 480);
       const compacta = root.getAttribute("data-rail") === "compacta";
       if (compacta) {
         root.removeAttribute("data-rail");
@@ -54,6 +56,25 @@
       }
     });
   }
+
+  // Efeito artistico de onda (ripple) ao clicar em botoes e abas
+  document.addEventListener("pointerdown", (e) => {
+    const alvo = e.target.closest(".btn, .rail__link, .cfg-tab, .pdv-cat-tab, .payment-method, .pdv-tile, .pin-pad__btn, .swatch-btn");
+    if (!alvo || alvo.disabled) return;
+    const estilo = window.getComputedStyle(alvo);
+    if (estilo.position === "static") alvo.style.position = "relative";
+    if (estilo.overflow !== "hidden") alvo.style.overflow = "hidden";
+    const rect = alvo.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const wave = document.createElement("span");
+    wave.className = "ripple-wave";
+    wave.style.width = `${size}px`;
+    wave.style.height = `${size}px`;
+    wave.style.left = `${e.clientX - rect.left - size / 2}px`;
+    wave.style.top = `${e.clientY - rect.top - size / 2}px`;
+    alvo.appendChild(wave);
+    setTimeout(() => wave.remove(), 540);
+  });
 
   // Gaveta mobile "Mais"
   const btnMais = document.getElementById("btn-mobile-mais");
