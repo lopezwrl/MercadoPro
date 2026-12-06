@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
-{% block titulo %}PDV{% endblock %}
-{% block cabecalho %}Ponto de Venda{% endblock %}
+{% block titulo %}{{ rotulos.pdv }}{% endblock %}
+{% block cabecalho %}{{ rotulos.pdv }}{% endblock %}
 {% block subcabecalho %}<p class="subtitulo">Caixa aberto desde {{ caixa.data_abertura.strftime("%d/%m %H:%M") }}</p>{% endblock %}
 
 {% block acoes_topbar %}
 <span class="kbd-hint"><kbd>F2</kbd> buscar</span>
 <span class="kbd-hint"><kbd>F4</kbd> finalizar</span>
-<a href="{{ url_for('orcamentos.listar') }}" class="btn btn-ghost btn-sm">Orçamentos</a>
-<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">Histórico</a>
+<button type="button" id="btn-pdv-fullscreen" class="btn btn-ghost btn-sm" aria-pressed="false">Tela cheia</button>
+<a href="{{ url_for('orcamentos.listar') }}" class="btn btn-ghost btn-sm">{{ rotulos.orcamentos }}</a>
+<a href="{{ url_for('vendas.listar') }}" class="btn btn-ghost btn-sm">{{ rotulos.vendas }}</a>
 {% endblock %}
 
 {% block conteudo %}
@@ -26,6 +27,18 @@
 >
 
   <div class="pdv-workspace-left">
+    <div class="pdv-visor" id="pdv-visor" aria-live="polite">
+      <div class="pdv-visor__info">
+        <span class="pdv-visor__tag" id="visor-tag">CAIXA LIVRE</span>
+        <strong id="visor-nome">Bipe ou selecione um produto para iniciar</strong>
+        <small id="visor-detalhe">Aceita peso em gramas (ex.: 300g), leitor USB e câmera</small>
+      </div>
+      <div class="pdv-visor__preco">
+        <span class="pdv-visor__de" id="visor-de"></span>
+        <strong id="visor-valor">R$ 0,00</strong>
+      </div>
+    </div>
+
     <div class="pdv-search-bar">
       <div class="form-field">
         <label for="campo-busca-produto">Buscar produto ou ler código de barras (USB / Câmera)</label>
@@ -64,7 +77,7 @@
   <div class="summary-panel">
     <div class="summary-panel__section">
       <div class="form-field" style="margin-bottom:12px;">
-        <label for="pdv-cliente">Cliente (opcional — obrigatório para Fiado/Vale-troca)</label>
+        <label for="pdv-cliente">Cliente (obrigatório para Fiado ou Vale-troca)</label>
         <select id="pdv-cliente" class="input">
           <option value="" data-tel="" data-vale="0">Consumidor não identificado</option>
           {% for cli in clientes %}

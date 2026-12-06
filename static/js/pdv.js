@@ -67,6 +67,49 @@
   const btnWhatsapp = document.getElementById("btn-whatsapp-recibo");
   const gradeTiles = document.getElementById("pdv-tiles");
   const abasCategoria = document.querySelectorAll(".pdv-cat-tab");
+  const btnPdvFull = document.getElementById("btn-pdv-fullscreen");
+  const visorTag = document.getElementById("visor-tag");
+  const visorNome = document.getElementById("visor-nome");
+  const visorDetalhe = document.getElementById("visor-detalhe");
+  const visorDe = document.getElementById("visor-de");
+  const visorValor = document.getElementById("visor-valor");
+
+  if (btnPdvFull) {
+    btnPdvFull.addEventListener("click", () => {
+      const ativo = document.documentElement.getAttribute("data-pdv-full") === "true";
+      if (ativo) {
+        document.documentElement.removeAttribute("data-pdv-full");
+        btnPdvFull.setAttribute("aria-pressed", "false");
+        btnPdvFull.classList.remove("is-on");
+      } else {
+        document.documentElement.setAttribute("data-pdv-full", "true");
+        btnPdvFull.setAttribute("aria-pressed", "true");
+        btnPdvFull.classList.add("is-on");
+      }
+    });
+  }
+
+  function atualizarVisor(item) {
+    if (!visorNome || !visorValor) return;
+    if (!item) {
+      visorTag.textContent = "CAIXA LIVRE";
+      visorTag.className = "pdv-visor__tag";
+      visorNome.textContent = "Bipe ou selecione um produto para iniciar";
+      visorDetalhe.textContent = "Aceita peso em gramas (ex.: 300g), leitor USB e câmera";
+      visorDe.textContent = "";
+      visorValor.textContent = "R$ 0,00";
+      return;
+    }
+    const preco = precoEfetivo(item);
+    const emPromo = item.em_promocao && preco === item.preco_promocional;
+    const emAtacado = item.qtd_atacado > 0 && item.preco_atacado > 0 && item.quantidade >= item.qtd_atacado && preco === item.preco_atacado;
+    visorTag.textContent = emPromo ? "PROMOÇÃO" : (emAtacado ? "ATACADO" : "ITEM ATIVO");
+    visorTag.className = `pdv-visor__tag ${emPromo ? "is-promo" : (emAtacado ? "is-atacado" : "")}`;
+    visorNome.textContent = item.nome;
+    visorDetalhe.textContent = `${formatarQtd(item.quantidade)} ${item.unidade} × ${formatarMoeda(preco)}`;
+    visorDe.textContent = preco < item.preco_unitario ? `De ${formatarMoeda(item.preco_unitario)}` : "";
+    visorValor.textContent = formatarMoeda(subtotalItem(item));
+  }
 
   if (blocoDinheiro) {
     blocoDinheiro.style.display = formaPagamento === "dinheiro" ? "block" : "none";
@@ -85,11 +128,34 @@
     return String(round3(n)).replace(".", ",");
   }
 
-  function precoEfetivo(item) {
-    if (item.qtd_atacado > 0 && item.preco_atacado > 0 && item.quantidade >= item.qtd_atacado) {
-      return item.preco_atacado;
+  function parseQuantidadeInteligente(str, unidade) {
+    const bruto = String(str || "0").trim().toLowerCase().replace(",", ".");
+    const u = (unidade || "UN").toUpperCase();
+    if (bruto.endsWith("g") && !bruto.endsWith("kg") && u === "KG") {
+      const g = parseFloat(bruto.replace("g", "").trim());
+      return isNaN(g) ? 0 : round3(g / 1000);
     }
-    return item.preco_unitario;
+    if (bruto.endsWith("ml") && u === "L") {
+      const ml = parseFloat(bruto.replace("ml", "").trim());
+      return isNaN(ml) ? 0 : round3(ml / 1000);
+    }
+    if (bruto.endsWith("cm") && u === "M") {
+      const cm = parseFloat(bruto.replace("cm", "").trim());
+      return isNaN(cm) ? 0 : round3(cm / 100);
+    }
+    const val = parseFloat(bruto);
+    return isNaN(val) ? 0 : round3(val);
+  }
+
+  function precoEfetivo(item) {
+    const candidatos = [item.preco_unitario];
+    if (item.em_promocao && item.preco_promocional > 0) {
+      candidatos.push(item.preco_promocional);
+    }
+    if (item.qtd_atacado > 0 && item.preco_atacado > 0 && item.quantidade >= item.qtd_atacado) {
+      candidatos.push(item.preco_atacado);
+    }
+    return Math.min(...candidatos);
   }
 
   function subtotalItem(item) {
@@ -102,6 +168,7 @@
   // ------------------------------------------------------------------
   async function carregarGradeRapida(categoria) {
     if (!gradeTiles) return;
+    gradeTiles.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton skeleton-tile"></div>').join("");
     try {
       const url = categoria
         ? `/produtos/api/buscar?categoria=${encodeURIComponent(categoria)}`
@@ -116,11 +183,12 @@
         .map((p) => {
           const bloqueado = !permitirSemEstoque && p.estoque <= 0;
           const baixo = p.estoque_baixo && p.estoque > 0;
+          const precoTela = p.em_promocao && p.preco_promocional > 0 ? p.preco_promocional : p.preco_venda;
           return `
-            <button type="button" class="pdv-tile ${baixo ? "is-low" : ""}" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
-              <strong>${escapeHtml(p.nome)}</strong>
+            <button type="button" class="pdv-tile ${baixo ? "is-low" : ""} ${p.em_promocao ? "is-promo" : ""}" data-id="${p.id}" ${bloqueado ? "disabled" : ""}>
+              <strong>${escapeHtml(p.nome)} ${p.em_promocao ? '<span class="badge badge-danger" style="font-size:10px;padding:1px 5px;">PROMO</span>' : ""}</strong>
               <small>${escapeHtml(p.codigo)} · Est: ${formatarQtd(p.estoque)} ${escapeHtml(p.unidade)}</small>
-              <span class="pdv-tile__price">${formatarMoeda(p.preco_venda)}</span>
+              <span class="pdv-tile__price">${formatarMoeda(precoTela)}</span>
             </button>
           `;
         })
@@ -270,29 +338,34 @@
   // Carrinho (suporta frações, atacado e desconto por item)
   // ------------------------------------------------------------------
   function adicionarAoCarrinho(produto, qtdInicial = 1, descInicial = 0) {
-    const existente = carrinho.find((i) => i.produto_id === produto.id);
-    if (existente) {
-      const novaQtd = round3(existente.quantidade + qtdInicial);
-      if (!permitirSemEstoque && novaQtd > existente.estoque_disponivel) {
-        window.Loja.toast(`Estoque insuficiente. Disponível: ${formatarQtd(existente.estoque_disponivel)} ${existente.unidade}.`, "erro");
+    const pid = produto.id || produto.produto_id;
+    let alvo = carrinho.find((i) => i.produto_id === pid);
+    if (alvo) {
+      const novaQtd = round3(alvo.quantidade + qtdInicial);
+      if (!permitirSemEstoque && novaQtd > alvo.estoque_disponivel) {
+        window.Loja.toast(`Estoque insuficiente. Disponível: ${formatarQtd(alvo.estoque_disponivel)} ${alvo.unidade}.`, "erro");
         return;
       }
-      existente.quantidade = novaQtd;
+      alvo.quantidade = novaQtd;
     } else {
-      carrinho.push({
-        produto_id: produto.id || produto.produto_id,
+      alvo = {
+        produto_id: pid,
         codigo: produto.codigo || "",
         nome: produto.nome,
         unidade: produto.unidade || "UN",
         preco_unitario: Number(produto.preco_venda),
+        preco_promocional: Number(produto.preco_promocional || 0),
+        em_promocao: Boolean(produto.em_promocao),
         qtd_atacado: Number(produto.qtd_atacado || 0),
         preco_atacado: Number(produto.preco_atacado || 0),
         estoque_disponivel: Number(produto.estoque || 0),
         quantidade: round3(qtdInicial),
         desconto_item: Number(descInicial || 0),
-      });
+      };
+      carrinho.push(alvo);
     }
     renderizarCarrinho();
+    atualizarVisor(alvo);
   }
 
   function alterarQuantidade(produtoId, delta) {
@@ -309,12 +382,13 @@
     }
     item.quantidade = nova;
     renderizarCarrinho();
+    atualizarVisor(item);
   }
 
   function definirQuantidade(produtoId, valor) {
     const item = carrinho.find((i) => i.produto_id === produtoId);
     if (!item) return;
-    let qtd = round3(parseNumero(valor));
+    let qtd = parseQuantidadeInteligente(valor, item.unidade);
     if (qtd <= 0) qtd = 1;
     if (!permitirSemEstoque && qtd > item.estoque_disponivel) {
       qtd = item.estoque_disponivel;
@@ -322,6 +396,7 @@
     }
     item.quantidade = qtd;
     renderizarCarrinho();
+    atualizarVisor(item);
   }
 
   function definirDescontoItem(produtoId, valor) {
@@ -345,24 +420,37 @@
     if (carrinho.length === 0) {
       listaCarrinhoEl.innerHTML = "";
       carrinhoVazioEl.style.display = "flex";
+      atualizarVisor(null);
     } else {
       carrinhoVazioEl.style.display = "none";
       listaCarrinhoEl.innerHTML = carrinho
         .map((item) => {
           const preco = precoEfetivo(item);
-          const emAtacado = preco !== item.preco_unitario;
+          const emPromo = item.em_promocao && preco === item.preco_promocional;
+          const emAtacado = !emPromo && preco < item.preco_unitario;
+          const u = (item.unidade || "").toUpperCase();
+          let atalhosPeso = "";
+          if (u === "KG") {
+            atalhosPeso = `<div class="peso-presets">${[["100g",0.1],["250g",0.25],["300g",0.3],["500g",0.5],["1kg",1]].map(([lbl,val]) => `<button type="button" class="peso-chip" data-peso="${val}">${lbl}</button>`).join("")}</div>`;
+          } else if (u === "L") {
+            atalhosPeso = `<div class="peso-presets">${[["250ml",0.25],["500ml",0.5],["1L",1]].map(([lbl,val]) => `<button type="button" class="peso-chip" data-peso="${val}">${lbl}</button>`).join("")}</div>`;
+          } else if (u === "M") {
+            atalhosPeso = `<div class="peso-presets">${[["50cm",0.5],["1m",1],["2m",2]].map(([lbl,val]) => `<button type="button" class="peso-chip" data-peso="${val}">${lbl}</button>`).join("")}</div>`;
+          }
           return `
         <div class="cart-item cart-item--rich" data-produto-id="${item.produto_id}">
           <div>
             <div class="cart-item__nome">
               ${escapeHtml(item.nome)}
+              ${emPromo ? '<span class="badge badge-danger">Promo</span>' : ""}
               ${emAtacado ? '<span class="badge badge-brand">Atacado</span>' : ""}
             </div>
             <div class="cart-item__codigo">${formatarMoeda(preco)} / ${escapeHtml(item.unidade)}</div>
+            ${atalhosPeso}
           </div>
           <div class="qty-control">
             <button type="button" data-acao="menos" aria-label="Diminuir quantidade">−</button>
-            <input type="text" inputmode="decimal" value="${formatarQtd(item.quantidade)}" data-acao="definir" aria-label="Quantidade de ${escapeHtml(item.nome)}">
+            <input type="text" inputmode="decimal" value="${formatarQtd(item.quantidade)}" title="Digite fração (ex: 0,3) ou gramas (ex: 300g)" data-acao="definir" aria-label="Quantidade de ${escapeHtml(item.nome)}">
             <button type="button" data-acao="mais" aria-label="Aumentar quantidade">+</button>
           </div>
           <div class="cart-item__desc">
@@ -381,6 +469,9 @@
         linha.querySelector('[data-acao="remover"]').addEventListener("click", () => removerDoCarrinho(pid));
         linha.querySelector('[data-acao="definir"]').addEventListener("change", (e) => definirQuantidade(pid, e.target.value));
         linha.querySelector('[data-acao="desconto"]').addEventListener("change", (e) => definirDescontoItem(pid, e.target.value));
+        linha.querySelectorAll(".peso-chip").forEach((chip) => {
+          chip.addEventListener("click", () => definirQuantidade(pid, chip.getAttribute("data-peso")));
+        });
       });
     }
 

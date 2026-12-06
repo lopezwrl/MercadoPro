@@ -44,7 +44,7 @@
             <td class="cell-primary col-num">{{ o.numero }}</td>
             <td class="col-num">{{ o.criado_em.strftime("%d/%m/%Y %H:%M") }}</td>
             <td>{{ o.cliente.nome if o.cliente else 'Consumidor' }}</td>
-            <td class="col-num">{{ o.validade.strftime("%d/%m/%Y") if o.validade else '—' }}</td>
+            <td class="col-num">{{ o.validade.strftime("%d/%m/%Y") if o.validade else '' }}</td>
             <td class="col-num col-right cell-primary">{{ o.total | moeda }}</td>
             <td class="col-center">
               {% if o.status == 'aberto' %}

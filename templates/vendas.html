@@ -156,7 +156,7 @@
 
   async function abrirTrocaVenda(vendaId, numero, clienteId) {
     vendaTrocaAtual = vendaId;
-    document.getElementById("troca-titulo").textContent = `Troca parcial — ${numero}`;
+    document.getElementById("troca-titulo").textContent = `Troca parcial (${numero})`;
     document.getElementById("troca-cliente").value = clienteId || "";
     const box = document.getElementById("troca-itens-lista");
     box.innerHTML = "Carregando...";

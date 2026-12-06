@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
+{% block titulo %}{{ aba.titulo }}{% endblock %}
+{% block cabecalho %}{{ aba.titulo }}{% endblock %}
+{% block subcabecalho %}{% if aba.descricao %}<p class="subtitulo">{{ aba.descricao }}</p>{% endif %}{% endblock %}
+
+{% block conteudo %}
+
+{% if aba.layout == 'tabela' %}
+<div class="panel-grid">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Registros ({{ registros | length }})</h2>
+    </div>
+    <div class="panel__body">
+      <form method="get" class="filter-bar" style="margin:14px;">
+        <div class="form-field filter-bar__search">
+          <label for="q-mod">Buscar</label>
+          <input type="text" id="q-mod" name="q" class="input" value="{{ termo }}" placeholder="Filtrar registros...">
+        </div>
+        <button type="submit" class="btn btn-secondary">Filtrar</button>
+      </form>
+      {% if registros %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Item / Título</th>
+              <th>Detalhes</th>
+              <th class="col-right">Valor</th>
+              <th>Status</th>
+              <th class="col-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in registros %}
+            <tr>
+              <td class="cell-primary">{{ r.titulo }}</td>
+              <td>{{ r.detalhe or '' }}</td>
+              <td class="col-num col-right">{{ r.valor | moeda }}</td>
+              <td><span class="badge badge-brand">{{ r.status }}</span></td>
+              <td class="col-right">
+                <form method="post" action="{{ url_for('modulos.excluir_registro', slug=aba.slug, reg_id=r.id) }}"
+                      data-confirm-title="Remover registro"
+                      data-confirm="Excluir '{{ r.titulo }}'?">
+                  <button type="submit" class="btn btn-ghost btn-sm">Remover</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="table-empty"><strong>Nenhum registro cadastrado nesta aba.</strong></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header"><h2>Novo registro</h2></div>
+    <div class="panel__body is-padded">
+      <form method="post" action="{{ url_for('modulos.novo_registro', slug=aba.slug) }}" class="admin-form-stack">
+        <div class="form-field">
+          <label for="reg-titulo">Título *</label>
+          <input type="text" id="reg-titulo" name="titulo" class="input" required>
+        </div>
+        <div class="form-field">
+          <label for="reg-detalhe">Observação / detalhe</label>
+          <input type="text" id="reg-detalhe" name="detalhe" class="input">
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="reg-valor">Valor (R$)</label>
+            <input type="text" id="reg-valor" name="valor" class="input input-num" value="0,00">
+          </div>
+          <div class="form-field">
+            <label for="reg-status">Status</label>
+            <input type="text" id="reg-status" name="status" class="input" value="Ativo">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Salvar registro</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% elif aba.layout == 'atalhos' %}
+<div class="panel">
+  <div class="panel__header"><h2>Atalhos rápidos</h2></div>
+  <div class="panel__body is-padded">
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px;">
+      {% for at in aba.dados.get('atalhos', []) %}
+      <a href="{{ at.url }}" class="btn btn-secondary btn-lg" target="{{ '_blank' if at.url.startswith('http') else '_self' }}" rel="noopener">{{ at.label }}</a>
+      {% endfor %}
+    </div>
+    {% if usuario_atual and usuario_atual.eh_admin %}
+    <form method="post" action="{{ url_for('modulos.atualizar_conteudo', slug=aba.slug) }}" class="mt-16">
+      <div class="form-field">
+        <label for="atalhos-txt">Editar botões (um por linha: Nome | URL ou rota)</label>
+        <textarea id="atalhos-txt" name="atalhos_texto" rows="4" class="input input-num" placeholder="Consultar CNPJ | https://solucoes.receita.fazenda.gov.br">{{ aba.dados.get('atalhos', []) | map(attribute='label') | list | join('') if false }}{% for at in aba.dados.get('atalhos', []) %}{{ at.label }} | {{ at.url }}&#10;{% endfor %}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary mt-16">Atualizar botões</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<div class="panel">
+  <div class="panel__header"><h2>Avisos e procedimentos</h2></div>
+  <div class="panel__body is-padded">
+    <div class="receipt" style="font-family:var(--font-ui); white-space:pre-wrap; font-size:14px;">{{ aba.dados.get('texto', 'Nenhum aviso publicado ainda.') }}</div>
+    {% if usuario_atual and usuario_atual.eh_admin %}
+    <form method="post" action="{{ url_for('modulos.atualizar_conteudo', slug=aba.slug) }}" class="mt-16">
+      <div class="form-field">
+        <label for="avisos-txt">Editar texto desta aba</label>
+        <textarea id="avisos-txt" name="texto" rows="5" class="input">{{ aba.dados.get('texto', '') }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary mt-16">Salvar texto</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

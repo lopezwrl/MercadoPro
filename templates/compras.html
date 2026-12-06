@@ -138,7 +138,7 @@
               {% for f in fornecedores %}
               <tr>
                 <td><span class="cell-primary">{{ f.nome }}</span>{% if f.contato %}<span class="cell-sub">{{ f.contato }}</span>{% endif %}</td>
-                <td class="col-num">{{ f.telefone or '—' }}</td>
+                <td class="col-num">{{ f.telefone or '' }}</td>
               </tr>
               {% endfor %}
             </tbody>

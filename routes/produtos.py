@@ -111,13 +111,14 @@ def _salvar_produto(produto):
 
     preco_custo = para_decimal(request.form.get("preco_custo"))
     preco_venda = para_decimal(request.form.get("preco_venda"))
+    preco_promocional = para_decimal(request.form.get("preco_promocional"))
     qtd_atacado = para_quantidade(request.form.get("qtd_atacado"))
     preco_atacado = para_decimal(request.form.get("preco_atacado"))
 
     estoque = para_quantidade(request.form.get("estoque"))
     estoque_minimo = para_quantidade(request.form.get("estoque_minimo"))
 
-    if preco_venda < 0 or preco_custo < 0 or preco_atacado < 0:
+    if preco_venda < 0 or preco_custo < 0 or preco_atacado < 0 or preco_promocional < 0:
         return "Preços não podem ser negativos."
     if estoque < 0 or estoque_minimo < 0 or qtd_atacado < 0:
         return "Quantidades não podem ser negativas."
@@ -140,6 +141,7 @@ def _salvar_produto(produto):
     produto.categoria = categoria
     produto.preco_custo = preco_custo
     produto.preco_venda = preco_venda
+    produto.preco_promocional = preco_promocional
     produto.qtd_atacado = qtd_atacado
     produto.preco_atacado = preco_atacado
     produto.estoque = estoque

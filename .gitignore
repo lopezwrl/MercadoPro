@@ -5,3 +5,4 @@ database.db
 instance/
 .env
 .secret_key
+static/uploads/

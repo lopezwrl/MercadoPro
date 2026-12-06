@@ -74,7 +74,7 @@
               {% if p.descricao %}<div class="cell-secondary">{{ p.descricao }}</div>{% endif %}
             </td>
             <td class="col-num">{{ p.codigo }}</td>
-            <td>{{ p.categoria or "—" }}</td>
+            <td>{{ p.categoria or "Geral" }}</td>
             <td class="col-num col-right">{{ p.preco_custo | moeda }}</td>
             <td class="col-num col-right cell-primary">{{ p.preco_venda | moeda }}</td>
             <td class="col-center">

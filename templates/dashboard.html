@@ -58,7 +58,7 @@
   <div class="panel-stack">
     <div class="panel">
       <div class="panel__header">
-        <h2>Faturamento — últimos 7 dias</h2>
+        <h2>Faturamento dos últimos 7 dias</h2>
         {% if usuario_atual and usuario_atual.eh_admin %}
         <a href="{{ url_for('relatorios.index') }}" class="btn btn-ghost btn-sm">Relatórios</a>
         {% endif %}
@@ -67,7 +67,7 @@
         <div class="week-chart" role="img" aria-label="Gráfico de faturamento dos últimos 7 dias">
           {% for d in faturamento_7_dias %}
           <div class="week-bar {{ 'is-today' if d.hoje }}" title="{{ d.data }}: {{ d.total | moeda }}">
-            <span class="week-bar__val col-num">{{ d.total | moeda if d.total > 0 else '—' }}</span>
+            <span class="week-bar__val col-num">{{ d.total | moeda if d.total > 0 else '0' }}</span>
             <div class="week-bar__track">
               <div class="week-bar__fill" style="height: {{ d.altura }}%; --i: {{ loop.index0 }};"></div>
             </div>
@@ -139,7 +139,7 @@
               {% for prod in produtos_estoque_baixo[:8] %}
               <tr>
                 <td class="cell-primary">{{ prod.nome }}</td>
-                <td>{{ prod.categoria or '—' }}</td>
+                <td>{{ prod.categoria or 'Sem categoria' }}</td>
                 <td class="col-num col-right text-danger">{{ prod.estoque }} {{ prod.unidade }}</td>
                 <td class="col-num col-right">{{ prod.estoque_minimo }} {{ prod.unidade }}</td>
               </tr>

@@ -57,6 +57,20 @@ FORMAS_PAGAMENTO_PADRAO = [
     {"id": "fiado", "label": "Fiado / Prazo", "icone": "user", "ativo": True},
 ]
 
+ROTULOS_PADRAO = {
+    "painel": "Painel",
+    "pdv": "PDV",
+    "orcamentos": "Orçamentos",
+    "produtos": "Produtos",
+    "clientes": "Clientes",
+    "vendas": "Vendas",
+    "caixa": "Caixa",
+    "compras": "Compras",
+    "despesas": "Despesas",
+    "relatorios": "Relatórios",
+    "configuracoes": "Configurações",
+}
+
 
 def _calcular_contraste(hex_cor):
     """Retorna texto escuro ou claro conforme a luminância da cor escolhida."""
@@ -80,9 +94,11 @@ class ConfiguracaoLoja(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     codigo_loja = db.Column(db.String(32), nullable=False, default="LOJA-01")
-    nome_loja = db.Column(db.String(120), nullable=False, default="Minha Loja")
-    slogan = db.Column(db.String(160), nullable=False, default="Gestão comercial e ponto de venda")
+    nome_loja = db.Column(db.String(120), nullable=False, default="Gestor PDV")
+    slogan = db.Column(db.String(160), nullable=False, default="Sistema comercial")
     emoji_logo = db.Column(db.String(16), nullable=False, default="store")
+    logo_url = db.Column(db.String(255), nullable=True, default="")
+    rotulos_json = db.Column(db.Text, nullable=False, default="{}")
 
     segmento = db.Column(db.String(40), nullable=False, default="geral")
     tema_paleta = db.Column(db.String(40), nullable=False, default="custom")
@@ -109,6 +125,19 @@ class ConfiguracaoLoja(db.Model):
     )
 
     atualizado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def rotulos(self):
+        base = dict(ROTULOS_PADRAO)
+        try:
+            custom = json.loads(self.rotulos_json or "{}")
+            if isinstance(custom, dict):
+                for k, v in custom.items():
+                    if k in base and str(v).strip():
+                        base[k] = str(v).strip()[:40]
+        except ValueError:
+            pass
+        return base
 
     @property
     def icone_chave(self):
@@ -165,13 +194,13 @@ class ConfiguracaoLoja(db.Model):
         return _calcular_contraste(self.cor_ativa)
 
     @classmethod
-    def obter_ou_criar(cls, nome_padrao="Minha Loja"):
+    def obter_ou_criar(cls, nome_padrao="Gestor PDV"):
         cfg = cls.query.first()
         if cfg:
             return cfg
         cfg = cls(
             nome_loja=nome_padrao,
-            slogan="Gestão comercial e ponto de venda",
+            slogan="Sistema comercial",
             emoji_logo="store",
             segmento="geral",
             tema_paleta="custom",

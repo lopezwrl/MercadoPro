@@ -68,7 +68,7 @@
               <span class="cell-primary">{{ c.nome }}</span>
               {% if c.documento %}<span class="cell-sub">{{ c.documento }}</span>{% endif %}
             </td>
-            <td class="col-num">{{ c.telefone or '—' }}</td>
+            <td class="col-num">{{ c.telefone or '' }}</td>
             <td class="col-num col-right">{{ (c.limite_credito | moeda) if c.limite_credito > 0 else 'Livre' }}</td>
             <td class="col-num col-right {{ 'text-success cell-primary' if c.credito_loja and c.credito_loja > 0 else 'text-muted' }}">
               {{ (c.credito_loja or 0) | moeda }}
@@ -127,7 +127,7 @@
             <input class="input" type="text" id="nc-doc" name="documento">
           </div>
           <div class="form-field span-2">
-            <label for="nc-limite">Limite de fiado (R$ — deixe 0 para sem limite)</label>
+            <label for="nc-limite">Limite de fiado (R$, deixe 0 para sem limite)</label>
             <input class="input input-num" type="text" id="nc-limite" name="limite_credito" value="0,00">
           </div>
           <div class="form-field span-2">
@@ -265,7 +265,7 @@
     modal.classList.add("is-open");
     const resp = await fetch(`/clientes/${id}/extrato`);
     const data = await resp.json();
-    document.getElementById("ext-titulo").textContent = `Extrato — ${data.cliente.nome}`;
+    document.getElementById("ext-titulo").textContent = `Extrato de ${data.cliente.nome}`;
     if (!data.movimentacoes.length) {
       box.innerHTML = "Nenhuma movimentação registrada.";
       return;

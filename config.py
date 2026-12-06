@@ -57,7 +57,7 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
-    NOME_LOJA = os.environ.get("NOME_LOJA", "Minha Loja")
+    NOME_LOJA = os.environ.get("NOME_LOJA", "Gestor PDV")
     ITENS_POR_PAGINA = 15
 
 

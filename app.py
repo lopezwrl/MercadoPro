@@ -49,12 +49,15 @@ def _garantir_colunas_compatibilidade():
         ],
         "configuracoes_loja": [
             ("codigo_loja", "VARCHAR(32) DEFAULT 'LOJA-01'"),
+            ("logo_url", "VARCHAR(255) DEFAULT ''"),
+            ("rotulos_json", "TEXT DEFAULT '{}'"),
             ("taxa_debito", "NUMERIC(5, 2) DEFAULT 1.99"),
             ("taxa_credito", "NUMERIC(5, 2) DEFAULT 3.99"),
             ("bipagem_automatica", "BOOLEAN DEFAULT 1"),
             ("exigir_login", "BOOLEAN DEFAULT 1"),
         ],
         "produtos": [
+            ("preco_promocional", "NUMERIC(10, 2) DEFAULT 0.00"),
             ("qtd_atacado", "NUMERIC(10, 3) DEFAULT 0.000"),
             ("preco_atacado", "NUMERIC(10, 2) DEFAULT 0.00"),
         ],
@@ -101,14 +104,18 @@ def create_app(env=None):
     @app.context_processor
     def injetar_globais():
         from models.configuracao import ConfiguracaoLoja
+        from models.aba_custom import AbaPersonalizada
         from utils import obter_caixa_aberto, obter_usuario_atual, obter_csrf_token
 
         cfg = ConfiguracaoLoja.obter_ou_criar(
-            nome_padrao=app.config.get("NOME_LOJA", "Minha Loja")
+            nome_padrao=app.config.get("NOME_LOJA", "Gestor PDV")
         )
+        abas_custom = AbaPersonalizada.query.filter_by(ativo=True).order_by(AbaPersonalizada.ordem.asc(), AbaPersonalizada.id.asc()).all()
         return {
             "nome_loja": cfg.nome_loja,
             "config_loja": cfg,
+            "rotulos": cfg.rotulos,
+            "abas_custom": abas_custom,
             "caixa_global": obter_caixa_aberto(),
             "usuario_atual": obter_usuario_atual(),
             "csrf_token": obter_csrf_token(),
@@ -118,7 +125,14 @@ def create_app(env=None):
         db.create_all()
         _garantir_colunas_compatibilidade()
         from models.usuario import Usuario
+        from models.configuracao import ConfiguracaoLoja
         Usuario.garantir_padrao()
+        cfg_ini = ConfiguracaoLoja.obter_ou_criar()
+        if cfg_ini.nome_loja in ("Mercadinho Bom Preço", "Minha Loja"):
+            cfg_ini.nome_loja = "Gestor PDV"
+            if cfg_ini.slogan == "Gestão comercial e ponto de venda":
+                cfg_ini.slogan = "Sistema comercial"
+            db.session.commit()
 
     @app.before_request
     def protecao_requisicao():
@@ -157,6 +171,7 @@ def create_app(env=None):
     from routes.orcamentos import orcamentos_bp
     from routes.despesas import despesas_bp
     from routes.auditoria import auditoria_bp
+    from routes.modulos import modulos_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(produtos_bp)
@@ -170,6 +185,7 @@ def create_app(env=None):
     app.register_blueprint(orcamentos_bp)
     app.register_blueprint(despesas_bp)
     app.register_blueprint(auditoria_bp)
+    app.register_blueprint(modulos_bp)
 
     return app
 

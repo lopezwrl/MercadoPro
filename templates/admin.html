@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
-{% block titulo %}Administração{% endblock %}
-{% block cabecalho %}Configurações da Loja{% endblock %}
-{% block subcabecalho %}<p class="subtitulo">Personalize cores, identidade, catálogo, regras e backup do sistema</p>{% endblock %}
+{% block titulo %}{{ rotulos.configuracoes }}{% endblock %}
+{% block cabecalho %}{{ rotulos.configuracoes }}{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Identidade, cores, abas, regras comerciais, equipe e auditoria</p>{% endblock %}
 
 {% block acoes_topbar %}
-<a href="{{ url_for('auth.listar_usuarios') }}" class="btn btn-ghost btn-sm">Gerenciar usuários / PIN</a>
 <a href="{{ url_for('admin.backup_banco') }}" class="btn btn-ghost btn-sm">
   {{ svg_icon('download', 'icon') }}
   Backup (.db)
@@ -15,244 +14,444 @@
 
 {% block conteudo %}
 
-<form method="POST" action="{{ url_for('admin.salvar') }}" class="admin-form-stack">
+<div class="cfg-tabs" role="tablist" aria-label="Seções de configurações">
+  <button type="button" class="cfg-tab is-active" data-cfg-tab="geral">Loja & Aparência</button>
+  <button type="button" class="cfg-tab" data-cfg-tab="abas">Abas & Menu</button>
+  <button type="button" class="cfg-tab" data-cfg-tab="regras">Regras & Cupom</button>
+  <button type="button" class="cfg-tab" data-cfg-tab="equipe">Usuários ({{ usuarios | length }})</button>
+  <button type="button" class="cfg-tab" data-cfg-tab="auditoria">Auditoria</button>
+  <button type="button" class="cfg-tab" data-cfg-tab="guia">Guia do Sistema</button>
+  {% if usuario_atual and usuario_atual.eh_ti %}
+  <button type="button" class="cfg-tab" data-cfg-tab="ti">Infraestrutura & Banco</button>
+  {% endif %}
+</div>
 
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Cor do site e aparência</h2>
-      <span class="badge badge-brand" id="badge-cor-atual">{{ cfg.cor_ativa }}</span>
+<form method="POST" action="{{ url_for('admin.salvar') }}" enctype="multipart/form-data" class="admin-form-stack">
+
+  <!-- ABA GERAL -->
+  <div class="cfg-pane is-active" data-cfg-pane="geral">
+    <div class="panel">
+      <div class="panel__header"><h2>Identidade e logo da loja</h2></div>
+      <div class="panel__body is-padded">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="admin-nome-loja">Nome da loja / sistema</label>
+            <input type="text" id="admin-nome-loja" name="nome_loja" class="input" value="{{ cfg.nome_loja }}" required>
+          </div>
+          <div class="form-field">
+            <label for="admin-slogan">Slogan (aparece abaixo do nome)</label>
+            <input type="text" id="admin-slogan" name="slogan" class="input" value="{{ cfg.slogan }}">
+          </div>
+          <div class="form-field">
+            <label for="admin-icone-logo">Ícone padrão (quando sem imagem)</label>
+            <select id="admin-icone-logo" name="emoji_logo" class="input">
+              <option value="store" {{ 'selected' if cfg.icone_chave == 'store' }}>Loja / Comércio</option>
+              <option value="bag" {{ 'selected' if cfg.icone_chave == 'bag' }}>Sacola</option>
+              <option value="cart" {{ 'selected' if cfg.icone_chave == 'cart' }}>Carrinho</option>
+              <option value="tag" {{ 'selected' if cfg.icone_chave == 'tag' }}>Etiqueta</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="admin-logo-arq">Enviar imagem de logo (PNG, JPG, WEBP ou SVG)</label>
+            <input type="file" id="admin-logo-arq" name="logo_arquivo" accept=".png,.jpg,.jpeg,.webp,.svg" class="input">
+            {% if cfg.logo_url %}
+            <label style="display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:12px;">
+              <input type="checkbox" name="remover_logo"> Remover imagem atual e voltar ao ícone SVG
+            </label>
+            {% endif %}
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="panel__body is-padded">
-      <div class="color-studio">
-        <label class="color-picker-box" for="admin-cor-primaria">
-          <input type="color" id="admin-cor-primaria" name="cor_primaria" value="{{ cfg.cor_ativa }}" class="input-color">
-          <span class="color-picker-meta">
-            <strong>Escolher qualquer cor</strong>
-            <span id="hex-cor-atual">{{ cfg.cor_ativa }}</span>
-          </span>
+
+    <div class="panel mt-16">
+      <div class="panel__header">
+        <h2>Cor padrão do sistema e aparência</h2>
+        <span class="badge badge-brand" id="badge-cor-atual">{{ cfg.cor_ativa }}</span>
+      </div>
+      <div class="panel__body is-padded">
+        <div class="color-studio">
+          <label class="color-picker-box" for="admin-cor-primaria">
+            <input type="color" id="admin-cor-primaria" name="cor_primaria" value="{{ cfg.cor_ativa }}" class="input-color">
+            <span class="color-picker-meta">
+              <strong>Escolher cor</strong>
+              <span id="hex-cor-atual">{{ cfg.cor_ativa }}</span>
+            </span>
+          </label>
+
+          <div class="swatch-row" role="group" aria-label="Cores sugeridas">
+            {% for cor in cores_sugeridas %}
+            <button
+              type="button"
+              class="swatch-btn {{ 'is-active' if cfg.cor_ativa | lower == cor.hex | lower }}"
+              data-cor="{{ cor.hex }}"
+            >
+              <span class="swatch-dot" style="background:{{ cor.hex }}"></span>
+              <span>{{ cor.nome }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="form-grid mt-16">
+          <div class="form-field">
+            <label for="admin-tema-escuro">Tema padrão da loja</label>
+            <select id="admin-tema-escuro" name="tema_escuro" class="input">
+              <option value="claro" {{ 'selected' if cfg.tema_escuro == 'claro' }}>Claro</option>
+              <option value="escuro" {{ 'selected' if cfg.tema_escuro == 'escuro' }}>Escuro</option>
+              <option value="auto" {{ 'selected' if cfg.tema_escuro == 'auto' }}>Automático (sistema)</option>
+            </select>
+          </div>
+          <div class="form-field" style="justify-content:flex-end;">
+            <label class="switch-card" for="admin-modo-acessivel">
+              <input type="checkbox" id="admin-modo-acessivel" name="modo_acessivel" {{ 'checked' if cfg.modo_acessivel }}>
+              <div>
+                <strong>Modo leitura ampla (Aa+)</strong>
+                <span>Aumenta letras e área de toque em todas as telas.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="color-preview-strip mt-16">
+          <span class="field-label">Prévia:</span>
+          <span class="btn btn-primary btn-sm" aria-hidden="true">Botão principal</span>
+          <span class="badge badge-brand">Etiqueta</span>
+          <span class="pdv-cat-tab is-active">Categoria</span>
+          <span class="preview-total-chip">Total R$ 149,90</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA ABAS & MENU -->
+  <div class="cfg-pane" data-cfg-pane="abas">
+    <div class="panel">
+      <div class="panel__header"><h2>Renomear abas do menu principal</h2></div>
+      <div class="panel__body is-padded">
+        <p class="text-muted" style="margin-bottom:14px;">Altere como cada aba aparece na barra lateral conforme a linguagem do seu negócio.</p>
+        <div class="form-grid">
+          {% for chave, padrao in rotulos_padrao.items() %}
+          <div class="form-field">
+            <label for="rot-{{ chave }}">Aba "{{ padrao }}"</label>
+            <input type="text" id="rot-{{ chave }}" name="rotulo_{{ chave }}" class="input" value="{{ cfg.rotulos[chave] }}">
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA REGRAS & CUPOM -->
+  <div class="cfg-pane" data-cfg-pane="regras">
+    <div class="panel">
+      <div class="panel__header"><h2>Catálogo, pagamentos, taxas e estoque</h2></div>
+      <div class="panel__body is-padded">
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="admin-categorias">Categorias de produtos (separadas por vírgula)</label>
+            <input type="text" id="admin-categorias" name="categorias" class="input" value="{{ cfg.categorias | join(', ') }}">
+          </div>
+          <div class="form-field">
+            <label for="admin-unidades">Unidades de medida (separadas por vírgula)</label>
+            <input type="text" id="admin-unidades" name="unidades" class="input" value="{{ cfg.unidades | join(', ') }}">
+            <span class="field-hint">Ex.: UN, KG, G, L, ML, M, PCT, CX</span>
+          </div>
+          <div class="form-field">
+            <label for="admin-estoque-minimo">Estoque mínimo padrão</label>
+            <input type="number" id="admin-estoque-minimo" name="estoque_minimo_padrao" class="input input-num" min="0" value="{{ cfg.estoque_minimo_padrao }}">
+          </div>
+          <div class="form-field">
+            <label for="admin-taxa-debito">Taxa média Débito (%)</label>
+            <input type="text" id="admin-taxa-debito" name="taxa_debito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_debito or 0)|float)|replace('.', ',') }}">
+          </div>
+          <div class="form-field">
+            <label for="admin-taxa-credito">Taxa média Crédito (%)</label>
+            <input type="text" id="admin-taxa-credito" name="taxa_credito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_credito or 0)|float)|replace('.', ',') }}">
+          </div>
+        </div>
+
+        <div class="form-field mt-16">
+          <span class="field-label">Formas de pagamento aceitas no PDV</span>
+          <div class="check-pills">
+            {% for f in cfg.formas_pagamento %}
+            <label class="check-pill">
+              <input type="checkbox" name="formas_pagamento" value="{{ f.id }}" {{ 'checked' if f.ativo }}>
+              {{ svg_icon(f.icone, 'icon') }}
+              <span>{{ f.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <label class="switch-card mt-16" for="admin-sem-estoque">
+          <input type="checkbox" id="admin-sem-estoque" name="permitir_venda_sem_estoque" {{ 'checked' if cfg.permitir_venda_sem_estoque }}>
+          <div>
+            <strong>Permitir venda com estoque zerado</strong>
+            <span>Libera o lançamento no PDV para itens sob encomenda.</span>
+          </div>
         </label>
 
-        <div class="swatch-row" role="group" aria-label="Cores sugeridas">
-          {% for cor in cores_sugeridas %}
-          <button
-            type="button"
-            class="swatch-btn {{ 'is-active' if cfg.cor_ativa | lower == cor.hex | lower }}"
-            data-cor="{{ cor.hex }}"
-          >
-            <span class="swatch-dot" style="background:{{ cor.hex }}"></span>
-            <span>{{ cor.nome }}</span>
-          </button>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="form-grid mt-16">
-        <div class="form-field">
-          <label for="admin-tema-escuro">Tema de fundo</label>
-          <select id="admin-tema-escuro" name="tema_escuro" class="input">
-            <option value="claro" {{ 'selected' if cfg.tema_escuro == 'claro' }}>Claro</option>
-            <option value="escuro" {{ 'selected' if cfg.tema_escuro == 'escuro' }}>Escuro</option>
-            <option value="auto" {{ 'selected' if cfg.tema_escuro == 'auto' }}>Automático (sistema)</option>
-          </select>
-        </div>
-        <div class="form-field" style="justify-content:flex-end;">
-          <label class="switch-card" for="admin-modo-acessivel">
-            <input type="checkbox" id="admin-modo-acessivel" name="modo_acessivel" {{ 'checked' if cfg.modo_acessivel }}>
-            <div>
-              <strong>Modo leitura ampla (Aa+)</strong>
-              <span>Aumenta letras e área de toque em todas as telas.</span>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <div class="color-preview-strip mt-16" aria-label="Prévia dos componentes com a cor escolhida">
-        <span class="field-label">Prévia ao vivo:</span>
-        <span class="btn btn-primary btn-sm" aria-hidden="true">Botão principal</span>
-        <span class="badge badge-brand">Etiqueta ativa</span>
-        <span class="pdv-cat-tab is-active">Categoria</span>
-        <span class="preview-total-chip">Total R$ 149,90</span>
+        <label class="switch-card mt-16" for="admin-bipagem">
+          <input type="checkbox" id="admin-bipagem" name="bipagem_automatica" {{ 'checked' if cfg.bipagem_automatica }}>
+          <div>
+            <strong>Bipagem automática no PDV</strong>
+            <span>Leitura exata de código de barras adiciona 1 unidade na hora.</span>
+          </div>
+        </label>
       </div>
     </div>
-  </div>
 
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Identidade da loja</h2>
-    </div>
-    <div class="panel__body is-padded">
-      <div class="form-grid">
-        <div class="form-field">
-          <label for="admin-nome-loja">Nome da loja</label>
-          <input type="text" id="admin-nome-loja" name="nome_loja" class="input" value="{{ cfg.nome_loja }}" required>
-        </div>
-
-        <div class="form-field">
-          <label for="admin-icone-logo">Símbolo da marca</label>
-          <select id="admin-icone-logo" name="emoji_logo" class="input">
-            <option value="store" {{ 'selected' if cfg.icone_chave == 'store' }}>Loja / Comércio geral</option>
-            <option value="bag" {{ 'selected' if cfg.icone_chave == 'bag' }}>Sacola de compras</option>
-            <option value="cart" {{ 'selected' if cfg.icone_chave == 'cart' }}>Carrinho</option>
-            <option value="tag" {{ 'selected' if cfg.icone_chave == 'tag' }}>Etiqueta de preço</option>
-          </select>
-        </div>
-
-        <div class="form-field span-2">
-          <label for="admin-slogan">Subtítulo / descrição</label>
-          <input type="text" id="admin-slogan" name="slogan" class="input" value="{{ cfg.slogan }}">
+    <div class="panel mt-16">
+      <div class="panel__header"><h2>Dados do cupom</h2></div>
+      <div class="panel__body is-padded">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="admin-documento">CNPJ ou CPF</label>
+            <input type="text" id="admin-documento" name="documento" class="input" value="{{ cfg.documento or '' }}">
+          </div>
+          <div class="form-field">
+            <label for="admin-telefone">Telefone</label>
+            <input type="text" id="admin-telefone" name="telefone" class="input" value="{{ cfg.telefone or '' }}">
+          </div>
+          <div class="form-field span-2">
+            <label for="admin-endereco">Endereço</label>
+            <input type="text" id="admin-endereco" name="endereco" class="input" value="{{ cfg.endereco or '' }}">
+          </div>
+          <div class="form-field span-2">
+            <label for="admin-msg-cupom">Mensagem no rodapé do cupom</label>
+            <input type="text" id="admin-msg-cupom" name="mensagem_cupom" class="input" value="{{ cfg.mensagem_cupom }}">
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Catálogo, pagamentos e estoque</h2>
-    </div>
-    <div class="panel__body is-padded">
-      <div class="form-grid">
-        <div class="form-field span-2">
-          <label for="admin-categorias">Categorias de produtos (separadas por vírgula)</label>
-          <input type="text" id="admin-categorias" name="categorias" class="input" value="{{ cfg.categorias | join(', ') }}">
-          <span class="field-hint">Adapte livremente ao que a loja vende (ex.: Geral, Alimentos, Roupas, Peças, Serviços...).</span>
-        </div>
-
-        <div class="form-field">
-          <label for="admin-unidades">Unidades de medida (separadas por vírgula)</label>
-          <input type="text" id="admin-unidades" name="unidades" class="input" value="{{ cfg.unidades | join(', ') }}">
-          <span class="field-hint">Ex.: UN, KG, M, L, PCT, CX, PAR</span>
-        </div>
-
-        <div class="form-field">
-          <label for="admin-estoque-minimo">Estoque mínimo padrão</label>
-          <input type="number" id="admin-estoque-minimo" name="estoque_minimo_padrao" class="input input-num" min="0" value="{{ cfg.estoque_minimo_padrao }}">
-        </div>
-      </div>
-
-      <div class="form-field mt-16">
-        <span class="field-label">Formas de pagamento aceitas no PDV</span>
-        <div class="check-pills">
-          {% for f in cfg.formas_pagamento %}
-          <label class="check-pill">
-            <input type="checkbox" name="formas_pagamento" value="{{ f.id }}" {{ 'checked' if f.ativo }}>
-            {{ svg_icon(f.icone, 'icon') }}
-            <span>{{ f.label }}</span>
-          </label>
-          {% endfor %}
-        </div>
-      </div>
-
-      <label class="switch-card mt-16" for="admin-sem-estoque">
-        <input type="checkbox" id="admin-sem-estoque" name="permitir_venda_sem_estoque" {{ 'checked' if cfg.permitir_venda_sem_estoque }}>
-        <div>
-          <strong>Permitir venda com estoque zerado</strong>
-          <span>Libera o lançamento no PDV para produtos sob encomenda ou antes da contagem física.</span>
-        </div>
-      </label>
-
-      <div class="form-grid mt-16">
-        <div class="form-field">
-          <label for="admin-taxa-debito">Taxa média Débito (%)</label>
-          <input type="text" id="admin-taxa-debito" name="taxa_debito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_debito or 0)|float)|replace('.', ',') }}">
-        </div>
-        <div class="form-field">
-          <label for="admin-taxa-credito">Taxa média Crédito (%)</label>
-          <input type="text" id="admin-taxa-credito" name="taxa_credito" class="input input-num" value="{{ '%.2f'|format((cfg.taxa_credito or 0)|float)|replace('.', ',') }}">
-        </div>
-      </div>
-
-      <label class="switch-card mt-16" for="admin-bipagem">
-        <input type="checkbox" id="admin-bipagem" name="bipagem_automatica" {{ 'checked' if cfg.bipagem_automatica }}>
-        <div>
-          <strong>Bipagem automática no PDV</strong>
-          <span>Ao ler um código de barras exato com Enter, adiciona 1 unidade direto ao carrinho.</span>
-        </div>
-      </label>
-    </div>
-  </div>
-
+  <!-- ABA INFRAESTRUTURA TI -->
   {% if usuario_atual and usuario_atual.eh_ti %}
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Infraestrutura, Banco e Multi-Loja (Exclusivo TI)</h2>
-      <span class="badge badge-blue">Banco: {{ db_dialect | upper }}</span>
-    </div>
-    <div class="panel__body is-padded">
-      <div class="form-grid">
-        <div class="form-field">
-          <label for="admin-codigo-loja">Código da unidade / filial</label>
-          <input type="text" id="admin-codigo-loja" name="codigo_loja" class="input input-num" value="{{ cfg.codigo_loja or 'LOJA-01' }}">
-          <span class="field-hint">Identificador para futura integração entre lojas.</span>
+  <div class="cfg-pane" data-cfg-pane="ti">
+    <div class="panel">
+      <div class="panel__header">
+        <h2>Infraestrutura, Banco e Integração</h2>
+        <span class="badge badge-blue">Dialeto: {{ db_dialect | upper }}</span>
+      </div>
+      <div class="panel__body is-padded">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="admin-codigo-loja">Código da unidade / filial</label>
+            <input type="text" id="admin-codigo-loja" name="codigo_loja" class="input input-num" value="{{ cfg.codigo_loja or 'LOJA-01' }}">
+            <span class="field-hint">Usado para identificar esta loja ao vincular com outro banco/rede.</span>
+          </div>
+          <div class="form-field" style="justify-content:flex-end;">
+            <label class="switch-card" for="admin-exigir-login">
+              <input type="checkbox" id="admin-exigir-login" name="exigir_login" {{ 'checked' if cfg.exigir_login }}>
+              <div>
+                <strong>Exigir login por PIN</strong>
+                <span>Mantém separação entre Operador, Dono e TI.</span>
+              </div>
+            </label>
+          </div>
         </div>
-        <div class="form-field" style="justify-content:flex-end;">
-          <label class="switch-card" for="admin-exigir-login">
-            <input type="checkbox" id="admin-exigir-login" name="exigir_login" {{ 'checked' if cfg.exigir_login }}>
-            <div>
-              <strong>Exigir login por PIN ao acessar</strong>
-              <span>Protege painéis administrativos e auditoria por usuário.</span>
-            </div>
-          </label>
-        </div>
+        <p class="text-muted mt-16">
+          Para ligar a um banco externo (PostgreSQL / MySQL) ou rede de lojas, basta definir a variável <code>DATABASE_URL</code> no ambiente. Todas as rotas, relatórios e abas personalizadas apontam automaticamente para o mesmo banco ativo. Integrações fiscais (SEFAZ / NFC-e / SAT) podem ser conectadas via módulo dedicado pelo suporte técnico.
+        </p>
       </div>
     </div>
   </div>
   {% endif %}
 
-  <div class="panel">
-    <div class="panel__header">
-      <h2>Dados do cupom / recibo</h2>
-    </div>
-    <div class="panel__body is-padded">
-      <div class="form-grid">
-        <div class="form-field">
-          <label for="admin-documento">CNPJ ou CPF</label>
-          <input type="text" id="admin-documento" name="documento" class="input" value="{{ cfg.documento or '' }}" placeholder="00.000.000/0001-00">
-        </div>
-        <div class="form-field">
-          <label for="admin-telefone">Telefone</label>
-          <input type="text" id="admin-telefone" name="telefone" class="input" value="{{ cfg.telefone or '' }}" placeholder="(11) 99999-9999">
-        </div>
-        <div class="form-field span-2">
-          <label for="admin-endereco">Endereço</label>
-          <input type="text" id="admin-endereco" name="endereco" class="input" value="{{ cfg.endereco or '' }}" placeholder="Rua Exemplo, 123 - Centro">
-        </div>
-        <div class="form-field span-2">
-          <label for="admin-msg-cupom">Mensagem de rodapé no cupom</label>
-          <input type="text" id="admin-msg-cupom" name="mensagem_cupom" class="input" value="{{ cfg.mensagem_cupom }}">
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="admin-save-bar">
+  <div class="admin-save-bar" id="admin-save-bar">
     <button type="submit" class="btn btn-primary btn-lg">Salvar configurações</button>
   </div>
 </form>
 
-<section class="panel mt-16" aria-label="Base de demonstração e backup">
-  <div class="panel__header">
-    <h2>Dados de exemplo e cópia de segurança</h2>
-    <span class="text-muted">{{ total_produtos }} produto(s) no catálogo</span>
-  </div>
-  <div class="panel__body is-padded admin-demo-row">
-    <p class="text-muted">Adicione alguns itens variados de demonstração para testar o PDV ou baixe uma cópia completa do banco de dados.</p>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <a href="{{ url_for('admin.backup_banco') }}" class="btn btn-ghost">
-        {{ svg_icon('download', 'icon') }}
-        Baixar backup (.db)
-      </a>
-      <form method="POST" action="{{ url_for('admin.popular_exemplos') }}">
-        <button type="submit" class="btn btn-ghost">Inserir produtos de exemplo</button>
-      </form>
+<!-- GERENCIADOR DE ABAS PERSONALIZADAS (fora do form principal) -->
+<div class="cfg-pane" data-cfg-pane="abas">
+  <div class="panel-grid mt-16">
+    <div class="panel">
+      <div class="panel__header"><h2>Abas personalizadas criadas ({{ abas_existentes | length }})</h2></div>
+      <div class="panel__body">
+        {% if abas_existentes %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Aba</th><th>Layout</th><th>Rota</th><th class="col-right">Ações</th></tr></thead>
+            <tbody>
+              {% for a in abas_existentes %}
+              <tr>
+                <td class="cell-primary">{{ a.titulo }}</td>
+                <td><span class="badge badge-muted">{{ a.layout }}</span></td>
+                <td class="col-num">/modulo/{{ a.slug }}</td>
+                <td class="col-right">
+                  <div style="display:flex; gap:6px; justify-content:flex-end;">
+                    <a href="{{ url_for('modulos.exibir', slug=a.slug) }}" class="btn btn-secondary btn-sm">Abrir</a>
+                    <form method="post" action="{{ url_for('admin.excluir_aba', aba_id=a.id) }}"
+                          data-confirm-title="Remover aba"
+                          data-confirm="Excluir a aba '{{ a.titulo }}' e todos os registros dela?">
+                      <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="table-empty"><strong>Nenhuma aba personalizada criada ainda.</strong></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__header"><h2>Criar nova aba no sistema</h2></div>
+      <div class="panel__body is-padded">
+        <form method="post" action="{{ url_for('admin.criar_aba') }}" class="admin-form-stack">
+          <div class="form-field">
+            <label for="aba-titulo">Nome da nova aba *</label>
+            <input type="text" id="aba-titulo" name="titulo" class="input" placeholder="Ex.: Encomendas, Entregas, Validades" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="aba-layout">Layout pronto</label>
+              <select id="aba-layout" name="layout" class="input">
+                <option value="tabela">Tabela / Lista de registros</option>
+                <option value="atalhos">Painel de botões / atalhos</option>
+                <option value="avisos">Bloco de avisos / regras</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="aba-icone">Ícone SVG</label>
+              <select id="aba-icone" name="icone" class="input">
+                <option value="file">Documento / Lista</option>
+                <option value="tag">Etiqueta</option>
+                <option value="box">Caixa / Estoque</option>
+                <option value="truck">Entrega / Caminhão</option>
+                <option value="wallet">Financeiro</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="aba-desc">Descrição curta</label>
+            <input type="text" id="aba-desc" name="descricao" class="input" placeholder="Opcional">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Criar aba agora</button>
+        </form>
+      </div>
     </div>
   </div>
-</section>
+</div>
+
+<!-- ABA EQUIPE (USUÁRIOS) -->
+<div class="cfg-pane" data-cfg-pane="equipe">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Equipe e acessos</h2>
+      <a href="{{ url_for('auth.listar_usuarios') }}" class="btn btn-primary btn-sm">Gerenciar usuários e PINs</a>
+    </div>
+    <div class="panel__body">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Nome</th><th>Login</th><th>Nível</th><th>Situação</th></tr></thead>
+          <tbody>
+            {% for u in usuarios %}
+            <tr>
+              <td class="cell-primary">{{ u.nome }}</td>
+              <td class="col-num">{{ u.login }}</td>
+              <td>{{ u.rotulo_perfil }}</td>
+              <td><span class="badge {{ 'badge-success' if u.ativo else 'badge-neutral' }}">{{ 'Ativo' if u.ativo else 'Inativo' }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ABA AUDITORIA -->
+<div class="cfg-pane" data-cfg-pane="auditoria">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Últimos registros de auditoria</h2>
+      <a href="{{ url_for('auditoria.listar') }}" class="btn btn-ghost btn-sm">Ver histórico completo</a>
+    </div>
+    <div class="panel__body">
+      {% if logs_recentes %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Data / Hora</th><th>Usuário</th><th>Ação</th><th>Detalhes</th></tr></thead>
+          <tbody>
+            {% for log in logs_recentes %}
+            <tr>
+              <td class="col-num">{{ log.data_hora.strftime("%d/%m/%Y %H:%M") }}</td>
+              <td class="cell-primary">{{ log.usuario_nome }}</td>
+              <td><span class="badge badge-brand">{{ log.acao }}</span></td>
+              <td>{{ log.detalhes or '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="table-empty"><strong>Nenhum evento registrado ainda.</strong></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ABA GUIA DO SISTEMA -->
+<div class="cfg-pane" data-cfg-pane="guia">
+  <div class="panel">
+    <div class="panel__header"><h2>Guia rápido de configuração e operação</h2></div>
+    <div class="panel__body is-padded" style="display:flex; flex-direction:column; gap:14px;">
+      <div>
+        <strong>1. Como personalizar nome, logo e cor</strong>
+        <p class="text-muted">Na aba "Loja & Aparência", envie a imagem da sua marca, defina o slogan e escolha a cor principal. Todos os botões e menus assumem a nova identidade na hora.</p>
+      </div>
+      <div>
+        <strong>2. Como vender a granel / peso (ex.: 300g de ração)</strong>
+        <p class="text-muted">Cadastre o produto com unidade <code>KG</code> e preço por quilo. No PDV, clique nos botões rápidos (+100g, +250g, +300g, +500g) ou digite <code>300g</code> direto na quantidade: o sistema converte para <code>0,300 KG</code> e calcula o valor exato automaticamente.</p>
+      </div>
+      <div>
+        <strong>3. Como criar novas abas e adaptar títulos</strong>
+        <p class="text-muted">Na aba "Abas & Menu", você renomeia qualquer aba padrão e pode criar abas extras com layout de Tabela, Atalhos ou Avisos, todas ligadas ao mesmo banco de dados.</p>
+      </div>
+      <div>
+        <strong>4. Integrações fiscais (SEFAZ) e banco de rede</strong>
+        <p class="text-muted">O sistema já opera preparado para migrar do banco local SQLite para PostgreSQL/MySQL via variável de ambiente. Para emissão fiscal oficial (NFC-e / SAT / SEFAZ) ou interligação entre filiais, acione a equipe técnica TI.</p>
+      </div>
+      <div class="admin-demo-row mt-16">
+        <span class="text-muted">{{ total_produtos }} produto(s) no catálogo atual.</span>
+        <form method="POST" action="{{ url_for('admin.popular_exemplos') }}">
+          <button type="submit" class="btn btn-ghost">Inserir produtos de exemplo</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 
 {% endblock %}
 
 {% block scripts %}
 <script>
   (function () {
+    // Abas internas de Configurações
+    const tabs = document.querySelectorAll("[data-cfg-tab]");
+    const panes = document.querySelectorAll("[data-cfg-pane]");
+    const saveBar = document.getElementById("admin-save-bar");
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const alvo = tab.dataset.cfgTab;
+        tabs.forEach((t) => t.classList.toggle("is-active", t === tab));
+        panes.forEach((p) => p.classList.toggle("is-active", p.dataset.cfgPane === alvo));
+        if (saveBar) {
+          saveBar.style.display = ["geral", "abas", "regras", "ti"].includes(alvo) ? "flex" : "none";
+        }
+      });
+    });
+
+    // Preview ao vivo da cor
     const picker = document.getElementById("admin-cor-primaria");
     const hexLabel = document.getElementById("hex-cor-atual");
     const badgeCor = document.getElementById("badge-cor-atual");

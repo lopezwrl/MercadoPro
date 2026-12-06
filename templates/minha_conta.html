@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Configurações{% endblock %}
+{% block cabecalho %}Configurações do Operador{% endblock %}
+{% block subcabecalho %}<p class="subtitulo">Preferências pessoais neste dispositivo e troca do seu PIN</p>{% endblock %}
+
+{% block conteudo %}
+
+<div class="panel-grid">
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Meu PIN de acesso</h2>
+    </div>
+    <div class="panel__body is-padded">
+      <p class="text-muted" style="margin-bottom:14px;">Usuário conectado: <strong>{{ usuario_atual.nome }}</strong> ({{ usuario_atual.login }})</p>
+      <form method="post" action="{{ url_for('admin.alterar_meu_pin') }}" class="admin-form-stack">
+        <div class="form-field">
+          <label for="meu-pin-atual">PIN atual</label>
+          <input type="password" id="meu-pin-atual" name="pin_atual" class="input input-num" required>
+        </div>
+        <div class="form-field">
+          <label for="meu-pin-novo">Novo PIN (mínimo 4 caracteres)</label>
+          <input type="password" id="meu-pin-novo" name="pin_novo" class="input input-num" minlength="4" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Atualizar meu PIN</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel__header">
+      <h2>Preferências locais de exibição</h2>
+    </div>
+    <div class="panel__body is-padded">
+      <p class="text-muted" style="margin-bottom:14px;">Estas opções mudam apenas a sua visualização neste aparelho, sem alterar as cores ou regras da loja.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('btn-modo-acessivel-local')?.click()">Alternar letras grandes (Aa+)</button>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('btn-tema-local')?.click()">Alternar claro / escuro</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -115,6 +115,34 @@
     });
   }
 
+  // Preferências locais exclusivas do Operador (sem alterar configurações da loja)
+  const btnAcessivelLocal = document.getElementById("btn-modo-acessivel-local");
+  const btnTemaLocal = document.getElementById("btn-tema-local");
+  if (btnAcessivelLocal || btnTemaLocal) {
+    if (localStorage.getItem("acessivel_local") === "true") {
+      root.setAttribute("data-acessivel", "true");
+      if (btnAcessivelLocal) btnAcessivelLocal.classList.add("is-on");
+    }
+    const temaLocalSalvo = localStorage.getItem("tema_local");
+    if (temaLocalSalvo) root.setAttribute("data-tema", temaLocalSalvo);
+  }
+  if (btnAcessivelLocal) {
+    btnAcessivelLocal.addEventListener("click", () => {
+      const prox = root.getAttribute("data-acessivel") !== "true";
+      root.setAttribute("data-acessivel", prox ? "true" : "false");
+      btnAcessivelLocal.classList.toggle("is-on", prox);
+      localStorage.setItem("acessivel_local", prox ? "true" : "false");
+    });
+  }
+  if (btnTemaLocal) {
+    btnTemaLocal.addEventListener("click", () => {
+      const atual = root.getAttribute("data-tema") || "claro";
+      const prox = atual === "escuro" ? "claro" : "escuro";
+      root.setAttribute("data-tema", prox);
+      localStorage.setItem("tema_local", prox);
+    });
+  }
+
   // Modais genéricos
   document.querySelectorAll("[data-modal-open]").forEach((gatilho) => {
     gatilho.addEventListener("click", () => {
