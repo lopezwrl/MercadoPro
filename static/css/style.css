@@ -156,34 +156,59 @@ input,select,textarea{ font-family:inherit; }
   border-right:1px solid var(--border);
   display:flex; flex-direction:column;
   position:fixed; top:0; left:0; bottom:0; z-index:30;
-  transition: width 0.22s var(--ease-ui);
+  transition: width 0.34s var(--ease-ui), transform 0.34s var(--ease-ui), opacity 0.26s ease;
 }
 
 .rail__top{
-  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  display:flex; align-items:center; gap:6px;
   padding:14px 12px; border-bottom:1px solid var(--border);
+  position:relative;
+  transition: padding 0.34s var(--ease-ui);
 }
 .rail__brand{
   display:flex; align-items:center; gap:10px; min-width:0; flex:1;
 }
 .rail__collapse-btn{
-  width:28px; height:28px; border-radius:var(--radius-sm);
-  border:1px solid var(--border); background:var(--surface-muted); color:var(--text-500);
+  position:absolute; right:-13px; top:19px; z-index:35;
+  width:26px; height:26px; border-radius:var(--radius-pill);
+  border:1px solid var(--border-strong); background:var(--surface); color:var(--text-500);
+  box-shadow:var(--shadow-1);
   display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
-  transition: transform 0.22s var(--ease-ui), background-color 0.15s ease;
+  transition: transform 0.28s var(--ease-ui), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
-.rail__collapse-btn:hover{ background:var(--surface-hover); color:var(--text-900); }
+.rail__collapse-btn svg{ transition: transform 0.34s var(--ease-ui); }
+.rail__collapse-btn:hover{ background:var(--brand-soft); color:var(--brand); border-color:var(--brand-border); transform:scale(1.08); }
 html[data-rail="compacta"] .rail__collapse-btn svg{ transform:rotate(180deg); }
-html[data-rail="compacta"] .rail__top{ flex-direction:column; padding:12px 8px; }
+html[data-rail="compacta"] .rail__top{ padding:14px 15px; }
+
+.rail__brand-text,
+.rail__link span,
+.rail__search-btn span,
+.rail__search-btn kbd,
+.register-pill span:last-child,
+.user-chip,
+.clock-chip{
+  transition: opacity 0.22s ease, max-width 0.32s var(--ease-ui), transform 0.28s var(--ease-ui), margin 0.28s var(--ease-ui);
+  max-width:170px;
+  overflow:hidden;
+  white-space:nowrap;
+}
+.user-chip, .clock-chip{ max-height:40px; }
+
 html[data-rail="compacta"] .rail__brand-text,
 html[data-rail="compacta"] .rail__link span,
-html[data-rail="compacta"] .user-chip,
-html[data-rail="compacta"] .register-pill span:last-child,
-html[data-rail="compacta"] .clock-chip{ display:none; }
-html[data-rail="compacta"] .rail__link{ justify-content:center; padding:10px; }
 html[data-rail="compacta"] .rail__search-btn span,
-html[data-rail="compacta"] .rail__search-btn kbd{ display:none; }
-html[data-rail="compacta"] .rail__search-btn{ justify-content:center; padding:10px; }
+html[data-rail="compacta"] .rail__search-btn kbd,
+html[data-rail="compacta"] .register-pill span:last-child{
+  opacity:0; max-width:0; transform:translateX(-6px); pointer-events:none;
+}
+html[data-rail="compacta"] .user-chip,
+html[data-rail="compacta"] .clock-chip{
+  opacity:0; max-height:0; padding-top:0; padding-bottom:0; margin:0; overflow:hidden; pointer-events:none;
+}
+html[data-rail="compacta"] .rail__link{ justify-content:center; gap:0; padding:10px; }
+html[data-rail="compacta"] .rail__search-btn{ justify-content:center; gap:0; padding:10px; }
+html[data-rail="compacta"] .register-pill{ gap:0; }
 html[data-rail="compacta"] .rail__tools{ grid-template-columns:1fr; }
 
 .rail__search-btn{
@@ -252,7 +277,7 @@ html[data-rail="compacta"] .rail__tools{ grid-template-columns:1fr; }
   max-width:none;
   min-width:0;
   animation: viewIn 0.25s var(--ease-ui) both;
-  transition: margin-left 0.22s var(--ease-ui), width 0.22s var(--ease-ui);
+  transition: margin-left 0.34s var(--ease-ui), width 0.34s var(--ease-ui), padding 0.34s var(--ease-ui);
 }
 
 .canvas-header{
@@ -797,7 +822,11 @@ kbd{ background:var(--surface); border:1px solid var(--border-strong); border-ra
 }
 .peso-chip:hover{ border-color:var(--brand); color:var(--brand); background:var(--brand-soft); }
 
-html[data-pdv-full="true"] .rail{ display:none; }
+html[data-pdv-full="true"] .rail{
+  transform:translateX(calc(-1 * var(--rail-w) - 18px));
+  opacity:0;
+  pointer-events:none;
+}
 html[data-pdv-full="true"] .main-canvas{ margin-left:0; width:100%; max-width:100%; padding:16px 22px; }
 
 @media (min-width: 1121px){
