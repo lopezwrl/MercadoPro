@@ -57,9 +57,9 @@
     });
   }
 
-  // Efeito artistico de onda (ripple) ao clicar em botoes e abas
+  // Efeito artistico de onda (ripple) ao clicar em botoes, abas e selects
   document.addEventListener("pointerdown", (e) => {
-    const alvo = e.target.closest(".btn, .rail__link, .cfg-tab, .pdv-cat-tab, .payment-method, .pdv-tile, .pin-pad__btn, .swatch-btn");
+    const alvo = e.target.closest(".btn, .rail__link, .cfg-tab, .pdv-cat-tab, .payment-method, .pdv-tile, .pin-pad__btn, .swatch-btn, .cselect__trigger, .cselect__option");
     if (!alvo || alvo.disabled) return;
     const estilo = window.getComputedStyle(alvo);
     if (estilo.position === "static") alvo.style.position = "relative";
@@ -183,6 +183,10 @@
 
   document.addEventListener("keydown", (evento) => {
     if (evento.key === "Escape") {
+      if (typeof activeCustomSelect !== "undefined" && activeCustomSelect) {
+        fecharSelectAtivo(false);
+        return;
+      }
       document.querySelectorAll(".modal-overlay.is-open").forEach((o) => o.classList.remove("is-open"));
       fecharDrawer();
     }
@@ -416,6 +420,280 @@
       abrirCmd();
     }
   });
+
+  // Select customizado animado para todos os <select>
+  const CHEVRON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+  const CHECK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  const nativeSelectValDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  let activeCustomSelect = null;
+
+  function fecharSelectAtivo(semAnimacao = false) {
+    if (!activeCustomSelect) return;
+    const ctrl = activeCustomSelect;
+    activeCustomSelect = null;
+    ctrl.fechar(semAnimacao);
+  }
+
+  function aprimorarSelect(select) {
+    if (!select || select.multiple || select.hasAttribute("data-native") || select.dataset.cselectInit === "1") {
+      return;
+    }
+    select.dataset.cselectInit = "1";
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "cselect";
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.appendChild(select);
+    select.classList.add("cselect__native");
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "input cselect__trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.disabled = select.disabled;
+
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "cselect__label";
+    const chevronSpan = document.createElement("span");
+    chevronSpan.className = "cselect__chevron";
+    chevronSpan.innerHTML = CHEVRON_SVG;
+    trigger.appendChild(labelSpan);
+    trigger.appendChild(chevronSpan);
+    wrapper.appendChild(trigger);
+
+    const menu = document.createElement("div");
+    menu.className = "cselect__menu";
+    menu.setAttribute("role", "listbox");
+
+    let aberto = false;
+    let closeTimer = null;
+    let focusedIdx = -1;
+    let optionButtons = [];
+
+    function syncVisual() {
+      trigger.disabled = select.disabled;
+      const opts = Array.from(select.options);
+      const selOpt = select.selectedIndex >= 0 ? opts[select.selectedIndex] : opts[0];
+      labelSpan.textContent = selOpt ? selOpt.textContent.trim() : "";
+
+      optionButtons.forEach((btn, idx) => {
+        const opt = opts[idx];
+        const selecionado = Boolean(opt && opt.selected);
+        btn.classList.toggle("is-selected", selecionado);
+        btn.setAttribute("aria-selected", selecionado ? "true" : "false");
+        btn.disabled = Boolean(opt && opt.disabled);
+      });
+    }
+
+    function construirOpcoes() {
+      menu.innerHTML = "";
+      optionButtons = [];
+      const opts = Array.from(select.options);
+      opts.forEach((opt, idx) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "cselect__option";
+        item.setAttribute("role", "option");
+        item.style.setProperty("--i", String(Math.min(idx, 8)));
+        item.dataset.value = opt.value;
+        item.disabled = opt.disabled;
+
+        const txt = document.createElement("span");
+        txt.className = "cselect__opt-text";
+        txt.textContent = opt.textContent.trim();
+
+        const chk = document.createElement("span");
+        chk.className = "cselect__check";
+        chk.innerHTML = CHECK_SVG;
+
+        item.appendChild(txt);
+        item.appendChild(chk);
+
+        item.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (opt.disabled) return;
+          const mudou = select.value !== opt.value;
+          nativeSelectValDesc.set.call(select, opt.value);
+          syncVisual();
+          fecharSelectAtivo(false);
+          trigger.focus();
+          if (mudou) {
+            select.dispatchEvent(new Event("input", { bubbles: true }));
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+
+        menu.appendChild(item);
+        optionButtons.push(item);
+      });
+      syncVisual();
+    }
+
+    function posicionarMenu() {
+      const rect = trigger.getBoundingClientRect();
+      const espacoAbaixo = window.innerHeight - rect.bottom - 12;
+      const espacoAcima = rect.top - 12;
+      menu.style.minWidth = `${rect.width}px`;
+      menu.style.maxWidth = `${Math.max(rect.width, 280)}px`;
+      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`;
+
+      const alturaMenu = Math.min(280, menu.scrollHeight || 220);
+      const abrirAcima = espacoAbaixo < Math.min(alturaMenu, 170) && espacoAcima > espacoAbaixo;
+      menu.classList.toggle("is-up", abrirAcima);
+      if (abrirAcima) {
+        menu.style.top = "auto";
+        menu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+        menu.style.maxHeight = `${Math.max(120, Math.min(280, espacoAcima))}px`;
+      } else {
+        menu.style.bottom = "auto";
+        menu.style.top = `${rect.bottom + 6}px`;
+        menu.style.maxHeight = `${Math.max(120, Math.min(280, espacoAbaixo))}px`;
+      }
+    }
+
+    function destacarIndice(idx) {
+      if (!optionButtons.length) return;
+      const total = optionButtons.length;
+      let tentativas = 0;
+      let alvo = ((idx % total) + total) % total;
+      while (optionButtons[alvo].disabled && tentativas < total) {
+        alvo = (alvo + 1) % total;
+        tentativas += 1;
+      }
+      if (optionButtons[alvo].disabled) return;
+      focusedIdx = alvo;
+      optionButtons.forEach((b, i) => b.classList.toggle("is-focused", i === focusedIdx));
+      optionButtons[focusedIdx].scrollIntoView({ block: "nearest" });
+    }
+
+    function abrir() {
+      if (select.disabled) return;
+      if (activeCustomSelect && activeCustomSelect.select !== select) {
+        fecharSelectAtivo(true);
+      }
+      clearTimeout(closeTimer);
+      construirOpcoes();
+      menu.classList.remove("is-closing");
+      if (!menu.parentNode) document.body.appendChild(menu);
+      posicionarMenu();
+      aberto = true;
+      wrapper.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+      focusedIdx = Math.max(0, select.selectedIndex);
+      destacarIndice(focusedIdx);
+      activeCustomSelect = ctrl;
+    }
+
+    function fechar(semAnimacao = false) {
+      if (!aberto && !menu.parentNode) return;
+      aberto = false;
+      wrapper.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+      clearTimeout(closeTimer);
+      if (semAnimacao || !menu.parentNode) {
+        menu.classList.remove("is-closing");
+        if (menu.parentNode) menu.remove();
+        return;
+      }
+      menu.classList.add("is-closing");
+      closeTimer = setTimeout(() => {
+        menu.classList.remove("is-closing");
+        if (!aberto && menu.parentNode) menu.remove();
+      }, 160);
+    }
+
+    const ctrl = { select, wrapper, trigger, menu, fechar, posicionarMenu };
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (aberto) {
+        fecharSelectAtivo(false);
+      } else {
+        abrir();
+      }
+    });
+
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!aberto) abrir();
+        else destacarIndice(focusedIdx + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!aberto) abrir();
+        else destacarIndice(focusedIdx - 1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        if (aberto && focusedIdx >= 0 && optionButtons[focusedIdx]) {
+          e.preventDefault();
+          optionButtons[focusedIdx].click();
+        } else if (!aberto && e.key === " ") {
+          e.preventDefault();
+          abrir();
+        }
+      } else if (e.key === "Escape" && aberto) {
+        e.preventDefault();
+        e.stopPropagation();
+        fecharSelectAtivo(false);
+      }
+    });
+
+    // Sincroniza alterações programáticas (select.value = 'x')
+    if (nativeSelectValDesc && nativeSelectValDesc.configurable) {
+      Object.defineProperty(select, "value", {
+        configurable: true,
+        get() {
+          return nativeSelectValDesc.get.call(this);
+        },
+        set(novo) {
+          nativeSelectValDesc.set.call(this, novo);
+          syncVisual();
+        },
+      });
+    }
+
+    select.addEventListener("change", syncVisual);
+
+    if (select.id) {
+      document.querySelectorAll(`label[for="${CSS.escape(select.id)}"]`).forEach((lbl) => {
+        lbl.addEventListener("click", (e) => {
+          e.preventDefault();
+          trigger.focus();
+          if (!aberto) abrir();
+        });
+      });
+    }
+
+    if (select.form) {
+      select.form.addEventListener("reset", () => setTimeout(syncVisual, 0));
+    }
+
+    const obs = new MutationObserver(() => construirOpcoes());
+    obs.observe(select, { childList: true, attributes: true, characterData: true, subtree: true });
+
+    construirOpcoes();
+  }
+
+  window.Loja.initSelects = function (escopo = document) {
+    escopo.querySelectorAll("select").forEach(aprimorarSelect);
+  };
+
+  window.Loja.initSelects(document);
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!activeCustomSelect) return;
+    if (activeCustomSelect.wrapper.contains(e.target) || activeCustomSelect.menu.contains(e.target)) return;
+    fecharSelectAtivo(false);
+  });
+
+  window.addEventListener("resize", () => fecharSelectAtivo(true));
+  document.addEventListener("scroll", (e) => {
+    if (!activeCustomSelect) return;
+    if (e.target === activeCustomSelect.menu || activeCustomSelect.menu.contains(e.target)) return;
+    fecharSelectAtivo(true);
+  }, true);
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/static/sw.js").catch(() => {});
