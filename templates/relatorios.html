@@ -77,7 +77,7 @@
             {% for r in curva_abc %}
             <tr>
               <td class="cell-primary">{{ r.nome }}</td>
-              <td class="col-center col-num">{{ r.qtd }}</td>
+              <td class="col-center col-num">{{ r.qtd | qtd }}</td>
               <td class="col-right col-num">{{ r.receita | moeda }}</td>
               <td class="col-right col-num">{{ r.percentual }}%</td>
               <td class="col-center">

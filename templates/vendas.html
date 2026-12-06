@@ -58,7 +58,7 @@
             <td class="cell-primary col-num">{{ v.numero }}</td>
             <td>{{ v.data_hora.strftime("%d/%m/%Y") }}</td>
             <td class="col-num">{{ v.data_hora.strftime("%H:%M:%S") }}</td>
-            <td class="col-center col-num">{{ v.quantidade_itens }}</td>
+            <td class="col-center col-num">{{ v.quantidade_itens | qtd }}</td>
             <td><span class="badge badge-blue">{{ v.forma_pagamento | capitalize }}</span></td>
             <td class="col-num col-right cell-primary">{{ v.total | moeda }}</td>
             <td class="col-center">

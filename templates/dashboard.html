@@ -101,7 +101,7 @@
               <tr>
                 <td class="cell-primary col-num">{{ venda.numero }}</td>
                 <td class="col-num">{{ venda.data_hora.strftime("%d/%m %H:%M") }}</td>
-                <td class="col-center col-num">{{ venda.quantidade_itens }}</td>
+                <td class="col-center col-num">{{ venda.quantidade_itens | qtd }}</td>
                 <td><span class="badge badge-brand">{{ venda.forma_pagamento | capitalize }}</span></td>
                 <td class="col-num col-right cell-primary">{{ venda.total | moeda }}</td>
               </tr>
@@ -140,8 +140,8 @@
               <tr>
                 <td class="cell-primary">{{ prod.nome }}</td>
                 <td>{{ prod.categoria or 'Sem categoria' }}</td>
-                <td class="col-num col-right text-danger">{{ prod.estoque }} {{ prod.unidade }}</td>
-                <td class="col-num col-right">{{ prod.estoque_minimo }} {{ prod.unidade }}</td>
+                <td class="col-num col-right text-danger">{{ prod.estoque | qtd }} {{ prod.unidade }}</td>
+                <td class="col-num col-right">{{ prod.estoque_minimo | qtd }} {{ prod.unidade }}</td>
               </tr>
               {% endfor %}
             </tbody>
