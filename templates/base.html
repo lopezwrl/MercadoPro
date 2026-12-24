@@ -229,6 +229,14 @@
       <a href="{{ url_for('modulos.exibir', slug=aba.slug) }}" class="drawer-link">{{ svg_icon(aba.icone, 'icon') }}<span>{{ aba.titulo }}</span></a>
       {% endfor %}
       <a href="{{ url_for('admin.configuracoes_entrada') }}" class="drawer-link">{{ svg_icon('settings', 'icon') }}<span>{{ rotulos.configuracoes }}</span></a>
+      <button type="button" class="drawer-link" onclick="document.getElementById('btn-tema-toggle')?.click()">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></svg>
+        <span>Claro / Escuro</span>
+      </button>
+      <button type="button" class="drawer-link" onclick="document.getElementById('btn-modo-acessivel')?.click()">
+        <strong style="font-size:15px;line-height:1">Aa+</strong>
+        <span>Texto maior</span>
+      </button>
       {% if usuario_atual %}
       <a href="{{ url_for('auth.logout') }}" class="drawer-link">{{ svg_icon('user', 'icon') }}<span>Trocar usuário</span></a>
       {% endif %}
