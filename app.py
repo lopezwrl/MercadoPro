@@ -1,7 +1,7 @@
 import os
 from decimal import Decimal
 
-from flask import Flask, request, redirect, url_for, abort, jsonify
+from flask import Flask, request, redirect, url_for, abort, jsonify, Response
 from sqlalchemy import inspect, text
 
 from config import config_by_name
@@ -148,7 +148,7 @@ def create_app(env=None):
                     return jsonify({"erro": "Token de segurança inválido ou expirado. Recarregue a página."}), 403
                 abort(403)
 
-        if request.endpoint in ("auth.login", "auth.logout"):
+        if request.endpoint in ("auth.login", "auth.logout", "favicon_dinamico"):
             return None
 
         from models.configuracao import ConfiguracaoLoja
@@ -158,6 +158,27 @@ def create_app(env=None):
                 return jsonify({"erro": "Sessão expirada. Faça login novamente."}), 401
             return redirect(url_for("auth.login"))
         return None
+
+    @app.route("/favicon.svg")
+    @app.route("/favicon.ico")
+    def favicon_dinamico():
+        import re
+        from models.configuracao import ConfiguracaoLoja
+
+        cfg = ConfiguracaoLoja.obter_ou_criar()
+        bg = cfg.cor_ativa if re.fullmatch(r"#[0-9a-fA-F]{3,6}", cfg.cor_ativa or "") else "#166534"
+        fg = cfg.cor_contraste if re.fullmatch(r"#[0-9a-fA-F]{3,6}", cfg.cor_contraste or "") else "#ffffff"
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+            f'<rect width="512" height="512" rx="96" fill="{bg}"/>'
+            f'<g fill="none" stroke="{fg}" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M112 192l28-88h232l28 88"/>'
+            '<path d="M112 192a48 48 0 0 0 96 0 48 48 0 0 0 96 0 48 48 0 0 0 96 0"/>'
+            '<path d="M144 240v160h224V240"/>'
+            '<path d="M216 400v-96h80v96"/>'
+            "</g></svg>"
+        )
+        return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "no-cache"})
 
     from routes.dashboard import dashboard_bp
     from routes.produtos import produtos_bp
